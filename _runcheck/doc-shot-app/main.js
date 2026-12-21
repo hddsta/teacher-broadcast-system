@@ -62,12 +62,38 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.whenReady().then(async () => {
   // 屏幕外可见窗口：无 GPU 合成时 show:false 会丢失 backdrop-filter 图层
   const win = new BrowserWindow({ width: 1440, height: 900, show: true, x: -3200, y: -3200,
+    frame: false,
     backgroundColor: '#ffffff', webPreferences: { backgroundThrottling: false } });
 
   async function setUser(who) {
     if (!who) return;
     await win.webContents.executeJavaScript('sessionStorage.setItem("tts_current_user", '
       + JSON.stringify(JSON.stringify(USERS[who])) + ')');
+  }
+  // 截图脱敏：仅替换 DOM 上显示的真实校名，不改数据库/授权文件/服务端
+  async function scrubSchoolName() {
+    await win.webContents.executeJavaScript(`(function(){
+      var FROM='怀集县第一中学', TO='示例中学';
+      function rep(s){return typeof s==='string'?s.split(FROM).join(TO):s;}
+      try{
+        var w=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), n;
+        while(n=w.nextNode()){ if(n.nodeValue && n.nodeValue.indexOf(FROM)>=0) n.nodeValue=rep(n.nodeValue); }
+      }catch(e){}
+      try{
+        document.querySelectorAll('input,textarea').forEach(function(el){
+          if(el.value && el.value.indexOf(FROM)>=0) el.value=rep(el.value);
+          if(el.placeholder && el.placeholder.indexOf(FROM)>=0) el.placeholder=rep(el.placeholder);
+        });
+      }catch(e){}
+      try{
+        document.querySelectorAll('[title],[alt],[aria-label]').forEach(function(el){
+          ['title','alt','aria-label'].forEach(function(a){
+            var v=el.getAttribute(a); if(v && v.indexOf(FROM)>=0) el.setAttribute(a, rep(v));
+          });
+        });
+      }catch(e){}
+      return true;
+    })()`).catch(() => {});
   }
   async function shot(name, who) {
     // 隐藏窗口会节流 CSS 动画，强制显示入场动画元素后再截图
@@ -79,6 +105,10 @@ app.whenReady().then(async () => {
         + '.ip-app{backdrop-filter:none!important}';
     })()`).catch(() => {});
     await sleep(300);
+    // 脱敏：截图前替换校名，截完页面即被下一页 loadURL 覆盖，不影响任何数据
+    await scrubSchoolName();
+    await sleep(60);
+    await scrubSchoolName();
     const img = await win.webContents.capturePage();
     const buf = img.toJPEG(74);
     fs.writeFileSync(path.join(OUT, name + '.jpg'), buf);
