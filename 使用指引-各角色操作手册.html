@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Teacher Broadcast System · 教师喊话系统 · 角色使用指引</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M0 0h64v46L46 64H0z' fill='%23ff6b2c'/%3E%3Ctext x='30' y='42' font-family='Arial Narrow,Arial,sans-serif' font-weight='700' font-size='26' letter-spacing='0.5' text-anchor='middle' fill='%231a1208'%3ETBS%3C/text%3E%3C/svg%3E" />
+<style>
+  :root{
+    --ink:#16212e; --muted:#5b6876; --line:#dfe5ec; --soft:#f4f7fa;
+    --brand:#0f4c81; --brand-soft:#e8f1f9; --accent:#c2410c; --accent-soft:#fdf1e8;
+    --ok:#166534; --ok-soft:#e9f7ee;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    color:var(--ink); background:#edf1f5; line-height:1.68; font-size:14px;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  .page{max-width:900px;margin:24px auto;background:#fff;padding:44px 52px 40px;border-radius:10px;box-shadow:0 6px 28px rgba(15,30,50,.10)}
+  header{border-bottom:3px solid var(--brand);padding-bottom:18px;margin-bottom:26px}
+  .hd-row{display:flex;align-items:flex-start;gap:18px}
+  .hd-text{flex:1;min-width:0}
+  /* TBS 品牌角标：橙底墨字 + 右下 45° 切角，与客户端 / 服务端 / 后台同一套标识 */
+  .tbs-mark{
+    display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+    width:46px;height:46px;padding-bottom:1px;
+    font-family:"Bahnschrift SemiCondensed","Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;
+    font-size:16px;font-weight:700;letter-spacing:.03em;line-height:1;color:#1a1208;
+    background:linear-gradient(160deg,#ff8a4d 0%,#ff6b2c 46%,#e2521a 100%);
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);
+    filter:drop-shadow(0 4px 12px rgba(226,82,26,.32));
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+  .tbs-mark.lg{
+    width:64px;height:64px;font-size:22px;
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);
+    filter:drop-shadow(0 7px 18px rgba(226,82,26,.36));
+  }
+  .tbs-mark.sm{
+    width:20px;height:20px;padding-bottom:0;font-size:8px;letter-spacing:.02em;
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%);
+    filter:none;
+  }
+  .kicker{font-size:12px;letter-spacing:2.5px;color:var(--brand);font-weight:700;margin-bottom:6px}
+  h1{font-size:27px;margin:0 0 8px;letter-spacing:1px}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .chip{font-size:12px;background:var(--brand-soft);color:var(--brand);padding:3px 10px;border-radius:999px;font-weight:600}
+  .chip.warm{background:var(--accent-soft);color:var(--accent)}
+  .chip.green{background:var(--ok-soft);color:var(--ok)}
+
+  h2{font-size:18px;margin:30px 0 12px;padding-left:12px;border-left:4px solid var(--brand);line-height:1.3}
+  h3{font-size:15px;margin:20px 0 8px;color:var(--brand)}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  b,strong{color:#0d1b2a}
+  .lead{font-size:15px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:0 0 4px}
+
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+  .card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:#fff}
+  .card .t{font-weight:700;font-size:14px;margin-bottom:4px;color:var(--brand)}
+  .card .d{font-size:13px;color:var(--muted);line-height:1.65}
+
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--soft);font-weight:700;color:#22313f;white-space:nowrap}
+  td.c{text-align:center;white-space:nowrap}
+  .yes{color:var(--ok);font-weight:700}
+  .no{color:#a3adb8}
+
+  .role{border:1px solid var(--line);border-radius:10px;margin:18px 0 22px;overflow:hidden;break-inside:avoid}
+  .role .hd{display:flex;align-items:center;gap:10px;padding:12px 18px;background:linear-gradient(90deg,var(--brand-soft),#fff)}
+  .role .hd .tag{font-size:12px;font-weight:700;color:#fff;background:var(--brand);padding:2px 10px;border-radius:999px}
+  .role .hd h3{margin:0;font-size:16px;color:#0d1b2a}
+  .role .hd .desc{margin-left:auto;font-size:12px;color:var(--muted)}
+  .role.base .hd{background:linear-gradient(90deg,#eef2f6,#fff)}
+  .role.base .hd .tag{background:#334155}
+  .role.lead .hd{background:linear-gradient(90deg,var(--accent-soft),#fff)}
+  .role.lead .hd .tag{background:var(--accent)}
+  .role .bd{padding:14px 20px 16px}
+  .steps{counter-reset:step;list-style:none;padding:0;margin:6px 0}
+  .steps>li{position:relative;padding-left:34px;margin:9px 0}
+  .steps>li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:2px;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .role.lead .steps>li::before{background:var(--accent)}
+
+  .tip{border-left:4px solid var(--accent);background:var(--accent-soft);padding:9px 14px;border-radius:0 6px 6px 0;font-size:13px;margin:10px 0;color:#6b3410}
+  .note{border-left:4px solid var(--brand);background:var(--brand-soft);padding:9px 14px;border-radius:0 6px 6px 0;font-size:13px;margin:10px 0;color:#0f3a5f}
+
+  .qa{margin:8px 0}
+  .qa .q{font-weight:700;margin-top:12px;color:#0d1b2a}
+  .qa .a{color:var(--muted);font-size:13px}
+  .path{font-family:Consolas,"Courier New",monospace;background:#eef2f6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+
+  .foot-brand{display:inline-flex;align-items:center;gap:8px;letter-spacing:.08em}
+  footer{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:#8a96a3;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+  @media (max-width:680px){
+    .page{padding:24px 18px;margin:0;border-radius:0}
+    .hd-row{gap:12px}
+    .tbs-mark.lg{width:50px;height:50px;font-size:17px;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+    .grid3{grid-template-columns:1fr}
+    .role .hd{flex-wrap:wrap}
+    .role .hd .desc{margin-left:0}
+  }
+  @media print{
+    body{background:#fff;font-size:12.5px}
+    .page{box-shadow:none;margin:0;max-width:none;padding:0 6mm;border-radius:0}
+    h2{break-after:avoid}
+    .role,.tip,.note,table,tr{break-inside:avoid}
+    @page{size:A4;margin:14mm 10mm}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="hd-row">
+      <span class="tbs-mark lg" aria-hidden="true">TBS</span>
+      <div class="hd-text">
+        <div class="kicker">TEACHER BROADCAST SYSTEM · TBS · 使用指引</div>
+        <h1>教师喊话系统 · 各角色使用步骤</h1>
+        <p class="sub">一份讲清「系统能做什么」和「级长 / 班主任 / 科任老师各自怎么用」</p>
+        <div class="meta">
+          <span class="chip">TBS · Teacher Broadcast System</span>
+          <span class="chip">浏览器操作</span>
+          <span class="chip">一体机全屏接收</span>
+          <span class="chip warm">读书声激励台</span>
+          <span class="chip green">无需安装任何插件</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <h2>一、系统是什么</h2>
+  <p class="lead">一套运行在学校服务器上的「教室喊话 + 信息发布」系统。老师在电脑或手机浏览器里登录后台，发一条消息，对应教室的一体机会<b>立刻全屏弹窗并语音播报</b>；同时支持发文件、布置作业、课表、学校公告，以及读书声自动激励与排行。</p>
+  <div class="grid3">
+    <div class="card"><div class="t">① 喊话到教室</div><div class="d">选班级发消息，一体机全屏显示；紧急消息带倒计时，特急消息闪烁提醒，到点自动关闭。</div></div>
+    <div class="card"><div class="t">② 文件 · 作业 · 课表</div><div class="d">文件直达一体机；作业可立即或定时发送；课表按节次显示在客户端边栏。</div></div>
+    <div class="card"><div class="t">③ 读书声激励</div><div class="d">级长设好读书时段，时段内一体机自动全屏「读书激励台」，达标即奖励，看板看排行。</div></div>
+  </div>
+
+  <h2>二、开始之前（所有人都要做的 3 件事）</h2>
+  <ol>
+    <li><b>打开正确的网址</b>：使用管理员提供的访问地址 <span class="path">http://服务器IP:8080</span>）。校内优先用内网地址，更快更稳。</li>
+    <li><b>用 Chrome / Edge 最新版浏览器</b>。360、搜狗等双核浏览器请切到「极速模式」（地址栏不能出现 IE 图标）。</li>
+    <li><b>用管理员分配的账号登录</b>，首次登录后可在右上角「个人中心」修改密码。忘记密码找管理员重置。</li>
+  </ol>
+  <div class="note">教室的一体机需要先完成<b>客户端绑定</b>（由班主任做，见第五节），且该教室经管理员<b>审核通过</b>后，才能收到消息、文件和作业。</div>
+
+  <h2>三、三个角色能做什么（权限一览）</h2>
+  <table>
+    <tr><th>功能</th><th class="c">级长</th><th class="c">班主任</th><th class="c">科任老师</th></tr>
+    <tr><td>发送消息（全屏 + 语音）</td><td class="c yes">✔ 本年级</td><td class="c yes">✔ 本班</td><td class="c yes">✔ 被绑定班级</td></tr>
+    <tr><td>发送文件 / 布置作业</td><td class="c yes">✔ 本年级</td><td class="c yes">✔ 本班</td><td class="c yes">✔ 被绑定班级</td></tr>
+    <tr><td>教室管理（添加教室、设备令牌）</td><td class="c">✔ 本年级</td><td class="c yes">✔ 本班</td><td class="c">只读</td></tr>
+    <tr><td>绑定科任教师</td><td class="c no">—</td><td class="c yes">✔ 本班</td><td class="c no">—</td></tr>
+    <tr><td>课表设置</td><td class="c no">—</td><td class="c yes">✔</td><td class="c no">—</td></tr>
+    <tr><td>读书声规则（阈值、时段）</td><td class="c yes">✔ 仅本年级</td><td class="c no">—</td><td class="c no">—</td></tr>
+    <tr><td>读书声看板（日/周/月排行）</td><td class="c yes">✔ 本年级</td><td class="c yes">✔ 本班</td><td class="c no">需管理员赋权</td></tr>
+    <tr><td>一体机监控 / 消息历史 / 模板 / 收件箱</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c yes">✔</td></tr>
+  </table>
+  <p style="font-size:12.5px;color:var(--muted)">注：管理员拥有全部功能。「本年级」指级长所管辖的年级；「被绑定班级」指班主任在教室管理中把该教师绑定为科任的班级。</p>
+
+  <h2>四、通用操作：发消息 · 发文件 · 布作业</h2>
+  <h3>1. 发送消息（最常用）</h3>
+  <ol class="steps">
+    <li>左侧菜单点「<b>发送消息</b>」。</li>
+    <li>勾选要发送的教室（可用「教室分组」一键选中一组）。</li>
+    <li>输入消息内容；需要时设置<b>优先级</b>：普通 / 紧急 / 特急（特急会闪烁提醒）。</li>
+    <li>需要定时可打开「定时发送」并选时间；最后点「<b>发送消息</b>」。</li>
+    <li>一体机立即全屏弹出并语音播报；发送记录可在「消息历史」查看。</li>
+  </ol>
+  <h3>2. 发送文件</h3>
+  <ol class="steps">
+    <li>左侧菜单点「<b>发送文件</b>」，选择接收教室。</li>
+    <li>选择文件（单个文件不超过 <b>50MB</b>，支持图片、文档、PDF、压缩包、音视频等常见格式）。</li>
+    <li>点发送；一体机右下角会出现提示，可点开查看或下载。</li>
+  </ol>
+  <h3>3. 布置作业</h3>
+  <ol class="steps">
+    <li>左侧菜单点「<b>作业布置</b>」，填写学科、作业内容，选择班级和接收日期。</li>
+    <li>可直接「立即发送」，也可设定「<b>定时发送</b>」。</li>
+    <li>在列表里可查看<b>待发送 / 已发送 / 已取消</b>，定时作业可编辑、取消或恢复。</li>
+  </ol>
+  <div class="note">右上角「<b>消息收件箱</b>」用于接收管理员和其他教师发来的站内消息，可查看与回复。</div>
+
+  <h2>五、班主任：把教室接进来，再把科任老师加进来</h2>
+  <div class="role base">
+    <div class="hd"><span class="tag">班主任</span><h3>核心职责：管好本班教室设备 + 课表 + 绑定科任老师</h3><span class="desc">菜单含：课表设置、读书声看板</span></div>
+    <div class="bd">
+      <ol class="steps">
+        <li><b>添加本班教室</b>：左侧「教室管理」→ 添加教室（填教室名称、年级）→ 提交后<b>等待管理员审核</b>，审核通过教室才会启用。</li>
+        <li><b>绑定一体机</b>：在教室列表点「复制设备令牌」→ 到教室一体机安装客户端 → 填写<b>服务器地址</b>（管理员提供）和<b>设备令牌</b> → 连接并选定教室，绑定完成。</li>
+        <li><b>绑定科任教师</b>：在教室管理里点该教室的「绑定科任教师」→ 勾选本年级任课教师 → 保存。被绑定的科任老师就能给这个班发消息、文件和作业。</li>
+        <li><b>课表设置</b>：先在「科目库」维护科目，再在「节次时间」设好每天统一作息，然后逐格选择科目 → 点「保存全部」。一体机约 5 秒内自动刷新，课表按时段显示在客户端边栏。</li>
+        <li><b>看读书情况</b>：左侧「读书声看板」查看本班达标次数、累计读书时长、声压与排行（按日/周/月切换）。</li>
+        <li><b>日常使用</b>：发消息、发文件、布置作业同第四节；在「一体机监控」看本班设备是否在线。</li>
+      </ol>
+      <div class="tip">常见卡点：教室显示「待审核」→ 先找管理员审核；科任老师看不到班级 → 检查是否在「绑定科任教师」里勾选并保存。</div>
+    </div>
+  </div>
+
+  <h2>六、级长：定好本年级的读书规则与时段</h2>
+  <div class="role lead">
+    <div class="hd"><span class="tag">级长</span><h3>核心职责：制定本年级读书声规则 + 查看本年级排行</h3><span class="desc">菜单含：读书声规则、读书声看板</span></div>
+    <div class="bd">
+      <ol class="steps">
+        <li><b>进入规则页</b>：左侧点「<b>读书声规则</b>」→ 点「新增本年级规则」。</li>
+        <li><b>设达标条件</b>：分贝阈值（30–120 dB）、需连续达标的时长（1–120 秒）、奖励冷却秒数、单场最多奖励次数。</li>
+        <li><b>添加读书时段</b>：点「添加时段」，勾选每周哪几天，填写起止时间（默认 08:00–08:20，共 <b>20 分钟</b>，可按实际早读/午读调整）；保持「自动全屏激励台」开启。可添加多个时段并保存。</li>
+        <li><b>时段生效后</b>：到了读书时间，本年级一体机<b>自动进入全屏「读书激励台」</b>并开启麦克风采集；学生读书声连续达标即弹出奖励字幕、次数 +1。非读书时段不会自动弹窗、不采集声音。</li>
+        <li><b>看排行</b>：左侧「读书声看板」按<b>日 / 周 / 月</b>查看本年级各班达标次数、累计读书时长、峰值与平均声压，以及班级排行（次数相同时按累计时长排序）。</li>
+      </ol>
+      <div class="tip">规则只对你所管辖的年级生效；全校默认规则只作兜底且不能编辑。时段不要设置重叠，保存时会自动校验。没有配置时段时，客户端不会自动开窗。</div>
+      <div class="note">级长同样可以给本年级所有教室发消息、文件、作业，也能在「一体机监控」看本年级设备在线情况。</div>
+    </div>
+  </div>
+
+  <h2>七、科任老师：给被绑定的班级发消息和作业</h2>
+  <div class="role">
+    <div class="hd"><span class="tag">科任老师</span><h3>核心职责：向所任教班级发消息、文件、作业</h3><span class="desc">菜单：发送消息、发送文件、作业布置、教室管理等</span></div>
+    <div class="bd">
+      <ol class="steps">
+        <li><b>登录后看左侧菜单</b>：发送消息、发送文件、作业布置、教室管理、消息历史、消息模板、一体机监控、消息分组、教室分组、消息收件箱、回收站。</li>
+        <li><b>确认可选班级</b>：发送页里能看到的班级 = 班主任把你绑定为科任的班级（在「教室管理」里可只读查看）。看不到某班 → 请该班班主任在「绑定科任教师」里添加你。</li>
+        <li><b>发消息 / 发文件 / 布置作业</b>：操作同第四节，选好班级后发送，一体机实时弹窗和提示。</li>
+        <li><b>看站内消息</b>：右上角「消息收件箱」查看并回复管理员或其他老师的消息。</li>
+      </ol>
+      <div class="tip">科任老师默认没有「课表设置」和「读书声看板」入口；如需查看本班读书数据，请联系管理员开通权限或找班主任、级长查看。</div>
+    </div>
+  </div>
+
+  <h2>八、常见问题速查</h2>
+  <div class="qa">
+    <div class="q">Q1：发出去的消息，教室没反应？</div>
+    <div class="a">① 在「一体机监控」看该教室是否在线；② 教室是否已审核通过；③ 一体机客户端绑定的服务器地址是否正确、网络是否通；④ 是否勾对了班级；⑤ 客户端窗口是否被最小化（可在右下角托盘图标右键「恢复」）。</div>
+    <div class="q">Q2：网页打不开，或提示「浏览器版本过低」？</div>
+    <div class="a">换 Chrome / Edge 最新版；360、搜狗等请切「极速模式」后按 Ctrl+F5 刷新。校外访问请使用管理员给的外网地址。</div>
+    <div class="q">Q3：一体机读书激励台不弹 / 读书记不到数？</div>
+    <div class="a">① 级长是否为该年级配置了规则和读书时段、当前是否在时段内；② 一体机麦克风是否正常（系统设置里允许桌面应用使用麦克风，并选对输入设备）；③ 读书声未连续达到阈值时长不会奖励，属正常。</div>
+    <div class="q">Q4：课表保存了，一体机没变化？</div>
+    <div class="a">保存后客户端约 5 秒内刷新；若仍未更新，可让客户端重新绑定或重启客户端。</div>
+    <div class="q">Q5：忘记密码 / 账号被禁用？</div>
+    <div class="a">联系管理员在后台重置密码或重新启用账号。</div>
+  </div>
+
+  <footer>
+    <span class="foot-brand"><span class="tbs-mark sm" aria-hidden="true">TBS</span> TEACHER BROADCAST SYSTEM · 教师喊话系统（读书声集成版）· 角色使用指引</span>
+    <span>整理日期：2026-12-17 · 以管理员分配的实际地址与账号为准</span>
+  </footer>
+
+</div>
+</body>
+</html>

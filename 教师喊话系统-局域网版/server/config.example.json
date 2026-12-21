@@ -1,0 +1,9 @@
+{
+  "port": 8080,
+  "anonKey": "请填写实际 anonKey（与前端 .env 的 VITE_SUPABASE_ANON_KEY 一致）",
+  "admin": {
+    "username": "admin",
+    "password": "请修改为强密码",
+    "displayName": "管理员"
+  }
+}

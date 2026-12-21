@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Broadcast System · 读书声激励台</title>
+  <style>
+    :root{
+      /* 令牌：工业仪表 × 暖调近黑 */
+      --bg:#0c0b0a; --bg-2:#121110; --surface:#181614; --surface-2:#211e1a;
+      --text:#f7f3ec; --muted:#a9a298; --faint:#7a7469;
+      --accent:#ff6b2c; --gold:#ffc861; --cyan:#38bdf8; --ok:#7bc9a1; --danger:#fb7185;
+      --line:rgba(247,243,236,.10); --line-strong:rgba(247,243,236,.22);
+      --display:"Bahnschrift","DIN Alternate","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+      --mono:"Cascadia Mono","Consolas","IBM Plex Mono",monospace;
+      --body:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+      --ease:cubic-bezier(.16,1,.3,1);
+      --dur:320ms;
+      --titlebar-h:46px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--body);-webkit-font-smoothing:antialiased}
+    button{font:inherit}
+    /* 氛围层：暖橙主光 + 冷青辅光 + 颗粒 */
+    body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:
+        radial-gradient(54rem 40rem at 6% -14%,rgba(255,107,44,.26),transparent 62%),
+        radial-gradient(42rem 34rem at 104% 112%,rgba(56,189,248,.10),transparent 60%),
+        linear-gradient(150deg,#0c0b0a 0%,#131110 48%,#0c0b0a 100%)}
+    body::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.04;mix-blend-mode:overlay;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+    .app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;overflow:hidden}
+
+    /* ---------- 标题栏（可拖动 + 窗口按钮） ---------- */
+    .titlebar{position:relative;z-index:30;display:flex;align-items:center;gap:14px;flex:0 0 var(--titlebar-h);height:var(--titlebar-h);
+      padding-left:18px;background:rgba(12,11,10,.88);border-bottom:1px solid var(--line);
+      -webkit-app-region:drag;user-select:none}
+    .tb-brand{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+    /* TBS 品牌角标（与主客户端 / 绑定页 / 后台同一套）：橙底墨字 + 右下切角 */
+    .tbs-mark.xs{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:22px;padding-bottom:1px;
+      font-family:"Bahnschrift SemiCondensed","Bahnschrift","DIN Alternate","Arial Narrow",sans-serif;font-size:8.5px;font-weight:700;
+      letter-spacing:.02em;line-height:1;color:#1a1208;background:linear-gradient(160deg,#ff8a4d 0%,#ff6b2c 46%,#e2521a 100%);
+      clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);filter:drop-shadow(0 2px 6px rgba(226,82,26,.3))}
+    .tb-brand b{color:var(--text);font-weight:600;letter-spacing:.16em}
+    .tb-div{width:1px;height:14px;background:var(--line-strong)}
+    .tb-sub{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--faint);white-space:nowrap}
+    .tb-info{margin-left:auto;display:flex;align-items:center;gap:14px;min-width:0}
+    .tb-clock{font-family:var(--mono);font-size:12px;letter-spacing:.16em;color:var(--gold);font-variant-numeric:tabular-nums}
+    .tb-window{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch}
+    .win-controls{display:flex;align-self:stretch;-webkit-app-region:no-drag}
+    .win-btn{width:48px;height:100%;display:grid;place-items:center;background:transparent;border:0;border-left:1px solid rgba(247,243,236,.06);color:var(--muted);cursor:pointer;transition:background 160ms,color 160ms}
+    .win-btn:hover{background:rgba(247,243,236,.07);color:var(--text)}
+    .win-btn:active{background:rgba(247,243,236,.13)}
+    .win-btn:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+    .win-btn.danger:hover{background:#c22a2a;color:#fff}
+    .win-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
+    .win-btn .ico-restore{display:none}
+    .win-btn[data-mode="restore"] .ico-max{display:none}
+    .win-btn[data-mode="restore"] .ico-restore{display:block}
+
+    /* ---------- 主布局：左侧仪表台 + 右侧榜单轨道 ---------- */
+    .layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(390px,.78fr)}
+
+    .stage-main{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-width:0;min-height:0;padding:24px 38px 48px 48px}
+    .stage-main::before{content:"";position:absolute;left:24px;top:26px;bottom:22px;width:3px;
+      background:linear-gradient(180deg,var(--accent) 0%,rgba(255,107,44,.25) 55%,rgba(255,107,44,0) 100%);
+      box-shadow:0 0 26px rgba(255,107,44,.45)}
+
+    .hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.64fr);gap:26px;align-items:end}
+    /* 入场动画只在真的产生首帧后启用（见页尾 rAF）；动画不跑时内容默认可见，避免黑屏 */
+    html.motion .hero{animation:rise 520ms var(--ease) both}
+    .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.32em;color:var(--accent);text-transform:uppercase}
+    /* ---------- 主标语：铭牌刻印式排版 ----------
+       工业仪表台里做一次"破格"：两行错位 + 橙金渐变刻字 + 标点节奏点。
+       不使用外部字体（一体机离线），靠字重/字距/色彩/错位建立艺术感。 */
+    h1.motto{position:relative;margin:12px 0 0;font-family:var(--display);
+      font-size:clamp(48px,4.5vw,82px);line-height:1.03;letter-spacing:-.028em;font-weight:800;color:var(--text)}
+    .motto-line{display:block;white-space:nowrap}
+    .motto-line.two{margin-left:.4em}                 /* 非对称错位：第二行向右让出呼吸 */
+    .motto-line .zi{display:inline-block}
+    .motto-line .grad{color:var(--gold);              /* 渐变不可用时的可读兜底 */
+      display:inline-block;letter-spacing:-.028em}
+    @supports ((-webkit-background-clip:text) or (background-clip:text)){
+      .motto-line .grad{background:linear-gradient(96deg,#fff2df 0%,var(--gold) 48%,var(--accent) 100%);
+        -webkit-background-clip:text;background-clip:text;color:transparent;
+        -webkit-text-fill-color:transparent}
+    }
+    /* 中文标点缩小并染成强调色，成为两行末尾的节奏点；不参与逐字位移 */
+    .motto-line .punc{display:inline-block;font-style:normal;font-size:.7em;color:var(--accent);
+      letter-spacing:0;margin-left:-.06em;vertical-align:.06em;font-weight:700}
+    .motto-line.two .punc{font-size:.8em;transform:rotate(-7deg)}
+    /* 左侧刻度引线：三条发丝短线，暗示仪表刻度，不占文字空间 */
+    .motto::before{content:"";position:absolute;left:-16px;top:.28em;width:2px;height:1.28em;
+      background:linear-gradient(180deg,var(--accent),rgba(255,107,44,0))}
+    .motto::after{content:"";position:absolute;left:-22px;top:1.72em;width:8px;height:1px;
+      background:var(--line-strong)}
+    /* 名人名言作为题注，字号独立控制，避免随大标题放大溢出 */
+    h1.motto em{display:block;font-style:normal;font-size:clamp(17px,1.8vw,28px);line-height:1.3;
+      letter-spacing:.05em;color:var(--gold);margin-top:14px;font-weight:600}
+    /* 一次编排好的入场：三行错峰 0 / 100 / 200ms，只在真实产帧后启用 */
+    @keyframes mottoIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+    html.motion .motto-line.one{animation:mottoIn 560ms var(--ease) both}
+    html.motion .motto-line.two{animation:mottoIn 560ms var(--ease) 100ms both}
+    html.motion h1.motto em{animation:mottoIn 560ms var(--ease) 200ms both}
+    /* 次要标签上移到 kicker 右侧同一行：把标题下方的整条空白让给奖励字幕，
+       同时形成"左编号 / 右标签"的非对称构图，不再打断大标语的阅读节奏 */
+    .hero-copy{position:relative}
+    .meta-row{position:absolute;top:0;right:0;display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+    .chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--muted);
+      border:1px solid var(--line);background:rgba(0,0,0,.24);padding:5px 10px;white-space:nowrap}
+    .chip b{color:var(--text);font-family:var(--body);font-weight:600;letter-spacing:0}
+    .chip.window-chip{color:var(--gold);border-color:rgba(255,200,97,.32);background:rgba(255,200,97,.06)}
+
+    /* 声压读数仪表 */
+    .readout{position:relative;min-width:0;border:1px solid var(--line);background:linear-gradient(160deg,rgba(33,30,26,.92),rgba(18,17,16,.84));padding:16px 18px 14px}
+    .readout::before{content:"";position:absolute;left:0;top:0;width:38px;height:2px;background:var(--accent)}
+    .readout-label{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+    .readout-value{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+    .readout-value b{font-family:var(--display);font-size:clamp(56px,5.6vw,96px);line-height:.88;font-weight:700;letter-spacing:-.03em;color:var(--gold);font-variant-numeric:tabular-nums}
+    .readout-value small{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--muted)}
+    .seg-meter{position:relative;height:12px;margin-top:8px;border:1px solid var(--line);
+      background:repeating-linear-gradient(90deg,rgba(247,243,236,.09) 0 8px,transparent 8px 11px)}
+    .seg-meter i{position:absolute;inset:0 auto 0 0;width:0%;background:linear-gradient(90deg,var(--ok),var(--gold) 55%,var(--accent));box-shadow:0 0 14px rgba(255,107,44,.32);transition:width var(--dur) var(--ease)}
+    .readout-foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
+    .state{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);padding:5px 9px;border:1px solid var(--line);background:rgba(0,0,0,.22)}
+    .state i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+    .state.live i{background:var(--ok);box-shadow:0 0 10px var(--ok);animation:ping 1.8s ease-out infinite}
+    .state.warming i{background:var(--gold);box-shadow:0 0 10px var(--gold);animation:ping 1s ease-out infinite}
+    .state.reward i{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:ping .6s ease-out infinite}
+    .remain{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+    .remain b{color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
+    .remain-bar{display:inline-block;width:62px;height:4px;background:rgba(247,243,236,.1);position:relative;overflow:hidden}
+    .remain-bar i{position:absolute;inset:0 auto 0 0;width:0%;background:var(--gold);transition:width var(--dur) var(--ease)}
+
+    /* 常驻实时波形（主视觉）：固定舒适高度，不再拉满整列把曲线纵向放大 */
+    .wave-panel{position:relative;flex:0 0 auto;display:flex;flex-direction:column;overflow:hidden;
+      border:1px solid rgba(247,243,236,.15);background:linear-gradient(180deg,rgba(24,22,20,.94),rgba(12,11,10,.96));
+      padding:13px 18px 10px}
+    html.motion .wave-panel{animation:rise 520ms var(--ease) 90ms both}
+    .wave-panel::before{content:"";position:absolute;inset:0;pointer-events:none;
+      background:
+        radial-gradient(60% 90% at 10% 0%,rgba(56,189,248,.10),transparent 62%),
+        radial-gradient(46% 80% at 100% 100%,rgba(255,107,44,.09),transparent 60%)}
+    .wave-panel::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;
+      background:
+        linear-gradient(rgba(247,243,236,.028) 1px,transparent 1px) 0 0/100% 34px,
+        linear-gradient(90deg,rgba(247,243,236,.028) 1px,transparent 1px) 0 0/46px 100%}
+    .wave-head{position:relative;z-index:2;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .wave-title{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--text);text-transform:uppercase}
+    .wave-title span{margin-left:6px;font-family:var(--body);font-size:11px;letter-spacing:.06em;color:var(--muted)}
+    .tag{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line);padding:3px 8px;white-space:nowrap}
+    .wave-db{margin-left:auto;font-family:var(--mono);font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .wave-diag{position:relative;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:7px 0 4px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--faint)}
+    .wave-diag b{color:var(--ok);font-weight:600}
+    .wave-diag .warn{color:var(--danger)}
+    .wave-canvas-wrap{position:relative;z-index:2;height:clamp(220px,34vh,380px);margin-top:5px;border-top:1px solid rgba(247,243,236,.07)}
+    .wave-canvas-wrap canvas{width:100%;height:100%;display:block}
+    .footnote{margin:0;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint)}
+
+    /* ---------- 右侧排行轨道 ---------- */
+    .rail{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:22px 26px 16px 24px;
+      border-left:1px solid var(--line);background:linear-gradient(180deg,rgba(18,17,16,.78),rgba(12,11,10,.62));backdrop-filter:blur(8px)}
+    .rail-head{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+    .rail-index{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--accent)}
+    h2{margin:0;font-family:var(--display);font-size:22px;letter-spacing:.02em;font-weight:700}
+    .rail-note{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:18ch}
+    .tabs{display:flex;gap:6px;margin:14px 0 16px}
+    .tab{min-width:76px;min-height:40px;padding:0 14px;background:transparent;border:1px solid var(--line);color:var(--muted);
+      font-family:var(--mono);font-size:12px;letter-spacing:.1em;cursor:pointer;transition:color 160ms,background 160ms,border-color 160ms}
+    .tab:hover{color:var(--text);border-color:var(--muted)}
+    .tab[aria-selected="true"]{color:#140d08;background:var(--accent);border-color:var(--accent);font-weight:600}
+    .tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+    .podium{display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:8px;min-height:142px;margin-bottom:14px}
+    .pod{position:relative;min-width:0;text-align:center;padding:11px 9px 10px;border:1px solid var(--line);background:rgba(247,243,236,.03)}
+    html.motion .pod{animation:rise 420ms var(--ease) both}
+    .pod.first{border-color:rgba(255,107,44,.7);background:linear-gradient(180deg,rgba(255,107,44,.20),rgba(255,107,44,.03));min-height:164px}
+    .pod .no{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted)}
+    .pod.first .no{color:var(--accent)}
+    .pod .name{margin:9px 0 5px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pod .times{font-family:var(--display);font-size:28px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+    .pod .times small{margin-left:3px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+    .pod .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--accent);transform-origin:left;transform:scaleX(.4)}
+    .list{flex:1;min-height:0;overflow:hidden;border-top:1px solid var(--line)}
+    .row{display:grid;grid-template-columns:34px minmax(0,1fr) 64px 96px;align-items:center;gap:8px;min-height:42px;
+      border-bottom:1px solid rgba(247,243,236,.06);font-size:13px}
+    html.motion .row{animation:rise 260ms var(--ease) both}
+    .row .rank{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+    .row.top .rank{color:var(--accent)}
+    .row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .row .num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+    .row .num.hot{color:var(--gold)}
+    .empty{height:100%;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:13px;text-align:center;padding:18px}
+    .list-note{padding:10px 2px 9px;border-bottom:1px solid rgba(247,243,236,.06);font-size:11px;line-height:1.5;color:var(--faint)}
+    .row.zero{opacity:.62}
+    .row.zero .num.hot{color:var(--muted)}
+    .rail-foot{margin-top:12px;display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--faint)}
+
+    /* ---------- 奖励浮标：大标题与波形之间的上方空白带，水平居中 ---------- */
+    /* 以 .hero 为定位基准，top 从 hero 下沿起算：不同分辨率下都落在同一条空白带内 */
+    .reward-flag{position:absolute;top:calc(100% + 4px);left:0;right:0;margin:0 auto;width:max-content;
+      z-index:20;pointer-events:none;opacity:0;transform:translateY(16px) scale(.96);
+      border:1px solid rgba(255,107,44,.5);border-top:3px solid var(--accent);background:rgba(12,11,10,.94);
+      padding:4px 18px;font-family:var(--mono);font-size:17px;letter-spacing:.08em;color:var(--gold);
+      max-width:calc(100% - 24px);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      box-shadow:0 14px 44px rgba(0,0,0,.6);backdrop-filter:blur(8px)}
+    .reward-flag.show{animation:flag 3.2s var(--ease) both}
+
+    /* ---------- 调试面板（默认收起） ---------- */
+    .dbg-toggle{position:fixed;left:16px;bottom:12px;z-index:40;min-height:34px;padding:0 14px;background:rgba(12,11,10,.84);color:var(--muted);
+      border:1px solid var(--line);font-family:var(--mono);font-size:10px;letter-spacing:.12em;cursor:pointer;opacity:.42;transition:opacity 160ms,color 160ms,border-color 160ms}
+    .dbg-toggle:hover,.dbg-toggle[aria-expanded="true"]{opacity:1;color:var(--text);border-color:var(--accent)}
+    .dbg-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+    .dbg{position:fixed;left:16px;bottom:54px;z-index:39;width:430px;max-height:calc(100vh - 84px);overflow:auto;display:none;
+      padding:16px 18px 18px;background:rgba(20,18,16,.96);border:1px solid rgba(247,243,236,.16);box-shadow:0 18px 60px rgba(0,0,0,.6);backdrop-filter:blur(14px)}
+    .dbg.open{display:block}
+    .dbg-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px}
+    .dbg-head b{font-size:13px;letter-spacing:.06em}
+    .dbg-head .dbg-mode{font-family:var(--mono);font-size:10px;color:var(--accent);margin-left:8px}
+    .dbg-x{background:transparent;border:1px solid var(--line);color:var(--muted);width:30px;height:30px;cursor:pointer;font-size:14px;line-height:1}
+    .dbg-x:hover{color:var(--text);border-color:var(--accent)}
+    .dbg-wave{width:100%;height:120px;background:rgba(0,0,0,.28);border:1px solid var(--line);display:block}
+    .dbg-read{display:flex;align-items:baseline;gap:10px;margin:10px 0 6px}
+    .dbg-read .v{font-family:var(--display);font-size:30px;color:var(--gold);font-variant-numeric:tabular-nums}
+    .dbg-read .u{font-family:var(--mono);font-size:11px;color:var(--muted)}
+    .dbg-read .chip{margin-left:auto;font-size:10px;color:var(--faint);padding:4px 8px}
+    .dbg-hold{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:12px}
+    .dbg-ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    .dbg-btn{min-height:32px;padding:0 12px;background:transparent;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:11px;cursor:pointer}
+    .dbg-btn:hover{border-color:var(--accent)}
+    .dbg-btn.primary{background:var(--accent);border-color:var(--accent);color:#140d08;font-weight:600}
+    .dbg-hint{font-size:10px;line-height:1.6;color:var(--faint);margin:-6px 0 14px}
+    .dbg-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    .dbg-sub{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px}
+    .dbg-rule{margin:0;font-size:11px}
+    .dbg-rule div{display:flex;justify-content:space-between;padding:3px 0;color:var(--muted)}
+    .dbg-rule dt{margin:0}
+    .dbg-rule dd{margin:0;font-family:var(--mono);color:var(--text)}
+    .dbg-stats{display:flex;gap:8px}
+    .dbg-stat{flex:1;border:1px solid var(--line);padding:8px 6px;text-align:center}
+    .dbg-stat b{display:block;font-family:var(--display);font-size:22px;color:var(--gold);font-variant-numeric:tabular-nums}
+    .dbg-stat span{font-size:10px;color:var(--faint)}
+    .dbg-events{list-style:none;margin:0;padding:0;font-size:11px}
+    .dbg-events li{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid rgba(247,243,236,.06);color:var(--muted)}
+    .dbg-events .t{font-family:var(--mono);color:var(--faint)}
+    .dbg-events .p{margin-left:auto;font-family:var(--mono);color:var(--gold)}
+
+    @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    @keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,107,44,.45)}100%{box-shadow:0 0 0 14px rgba(255,107,44,0)}}
+    @keyframes flag{0%{opacity:0;transform:translateY(16px) scale(.96)}18%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+    @keyframes breathe{0%,100%{opacity:.65}50%{opacity:1}}
+
+    @media (max-width:1100px){
+      html,body{overflow:auto}
+      .app{height:auto;min-height:100%}
+      .layout{grid-template-columns:1fr;overflow:visible}
+      .stage-main{min-height:620px;padding:22px 22px 18px 34px}
+      .stage-main::before{left:16px}
+      .rail{border-left:none;border-top:1px solid var(--line)}
+      .hero{grid-template-columns:1fr;align-items:start}
+      h1{font-size:clamp(52px,9vw,84px)}
+    }
+    @media (max-width:640px){
+      .stage-main{padding:18px 16px 14px 24px}
+      .podium{grid-template-columns:1fr}
+      .row{gap:6px}
+      .tb-window{display:none}
+    }
+    @media (prefers-reduced-motion: reduce){
+      *,*::before,*::after{animation:none!important;transition:none!important}
+      .kicker,h1,.motto-line,h1.motto em,.hero,.wave-panel,.row,.pod{opacity:1!important;transform:none!important}
+    }
+    /* 极旧/受限渲染：显式保证内容可见 */
+    html.no-motion .motto-line,html.no-motion h1.motto em,html.no-motion .hero,html.no-motion .wave-panel,html.no-motion .row,html.no-motion .pod{animation:none!important;opacity:1!important;transform:none!important}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 标题栏：可拖动窗口；右侧 最小化 / 最大化还原 / 关闭 -->
+    <header class="titlebar" id="titlebar">
+      <div class="tb-brand"><span class="tbs-mark xs" aria-hidden="true">TBS</span><b>Teacher Broadcast System</b></div>
+      <span class="tb-div"></span>
+      <span class="tb-sub">读书声 · 激励台</span>
+      <div class="tb-info">
+        <span class="tb-window" id="windowText">等待读书时段</span>
+        <span class="tb-clock" id="clock">--:--:--</span>
+      </div>
+      <div class="win-controls">
+        <button class="win-btn" id="btnWinMin" type="button" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10"/></svg>
+        </button>
+        <button class="win-btn" id="btnWinMax" type="button" title="最大化" aria-label="最大化" data-mode="max">
+          <svg class="ico-max" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9"/></svg>
+          <svg class="ico-restore" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="4.5" width="7.5" height="7.5"/><path d="M4.5 4.5V2h7.5v7.5h-2.5"/></svg>
+        </button>
+        <button class="win-btn danger" id="exitBtn" type="button" title="关闭 [Esc]" aria-label="关闭">
+          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- 左侧：英雄区 + 声压仪表 + 常驻波形 -->
+      <section class="stage-main">
+
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="kicker">Reading Rhythm · <span id="gradeText">--</span></div>
+            <h1 class="motto">
+              <span class="motto-line one"><span class="zi">朗朗书声</span><i class="punc">，</i></span>
+              <span class="motto-line two"><span class="grad">筑梦前行</span><i class="punc">！</i></span>
+              <em>为中华之崛起而读书！——周恩来</em>
+            </h1>
+            <div class="meta-row">
+              <span class="chip">本班 <b id="classText">--</b></span>
+              <span class="chip window-chip">静心朗读 · 声入人心</span>
+            </div>
+          </div>
+
+          <div class="readout">
+            <div class="readout-label"><span>当前声压 / Live dB</span><span>Cal 90</span></div>
+            <div class="readout-value"><b id="dbValue">--</b><small>dB</small></div>
+            <div class="seg-meter" aria-hidden="true"><i id="dbBar"></i></div>
+            <div class="readout-foot">
+              <span class="state" id="stateChip"><i></i><span id="stateText">待机</span></span>
+              <span class="remain">时段剩余 <b id="remainValue">--</b> 分 <span class="remain-bar"><i id="remainBar"></i></span></span>
+            </div>
+          </div>
+          <!-- 达标奖励字幕：hero 下方空白带、水平居中 -->
+          <div id="rewardFlag" class="reward-flag">读书声 +1 · 继续保持</div>
+        </div>
+
+        <div class="wave-panel">
+          <div class="wave-head">
+            <span class="wave-title">Acoustic Wave<span>麦克风实时波形</span></span>
+            <span class="tag" id="lwMode">待机</span>
+            <span class="tag" id="lwRaw" title="麦克风原始电平">MIC --</span>
+            <span class="wave-db"><b id="lwDb">--</b> dB</span>
+          </div>
+          <div class="wave-diag" id="lwDiag">帧 --/s · 设备 -- · 峰值 -- dBFS</div>
+          <div class="wave-canvas-wrap"><canvas id="lwWave" width="1600" height="220"></canvas></div>
+        </div>
+
+        <p class="footnote">达标后自动触发奖励 · 排行每 30 秒刷新 · 仅显示聚合指标，音频不落盘不上传</p>
+      </section>
+
+      <!-- 右侧：本年级各班排行 -->
+      <aside class="rail">
+        <div class="rail-head">
+          <span class="rail-index">01 / Rank</span>
+          <h2>本年级各班排行</h2>
+          <span class="rail-note" id="rankScope">--</span>
+        </div>
+        <div class="tabs" role="tablist" aria-label="排行周期">
+          <button class="tab" role="tab" data-grain="day" aria-selected="true">日排行</button>
+          <button class="tab" role="tab" data-grain="week" aria-selected="false">周排行</button>
+          <button class="tab" role="tab" data-grain="month" aria-selected="false">月排行</button>
+        </div>
+        <div class="podium" id="podium"></div>
+        <div class="list" id="rankList"><div class="empty">正在读取排行…</div></div>
+        <div class="rail-foot"><span>口径：次数 → 时长 → 班名</span><span id="updatedAt">--:--:-- 更新</span></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 调试面板：默认收起，点开查看遥测 -->
+  <button class="dbg-toggle" id="dbgToggle" type="button" aria-expanded="false">调试面板 [D]</button>
+  <section class="dbg" id="dbg" aria-hidden="true">
+    <div class="dbg-head">
+      <div><b>实时声压</b><span class="dbg-mode" id="dbgMode">离线</span></div>
+      <button class="dbg-x" id="dbgClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <canvas class="dbg-wave" id="dbgWave" width="860" height="240"></canvas>
+    <div class="dbg-read">
+      <span class="v" id="dbgDb">--</span><span class="u">dB</span>
+      <span class="chip" id="dbgState">空闲 IDLE</span>
+    </div>
+    <div class="dbg-hold">达标持续 <span id="dbgHold">0.0 / 5.0 s</span></div>
+    <div class="dbg-ctrl">
+      <button class="dbg-btn" id="dbgDemo" type="button">演示模式</button>
+      <button class="dbg-btn" id="dbgStop" type="button">停止</button>
+    </div>
+    <p class="dbg-hint">演示模式为合成声压曲线，仅用于调试演示，不产生真实达标上报；真实数据只在读书时段由麦克风采集。音频样本全程不落盘、不上传。</p>
+    <div class="dbg-cols">
+      <div>
+        <div class="dbg-sub">判定参数 / ACTIVE RULE</div>
+        <dl class="dbg-rule" id="dbgRule"></dl>
+      </div>
+      <div>
+        <div class="dbg-sub">今日战报 / SESSION</div>
+        <div class="dbg-stats">
+          <div class="dbg-stat"><b id="dbgCount">0</b><span>达标次数</span></div>
+          <div class="dbg-stat"><b id="dbgPeak">--</b><span>峰值 dB</span></div>
+          <div class="dbg-stat"><b id="dbgStreak">0</b><span>连续天数</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="dbg-sub">最近达标 / EVENT STREAM</div>
+    <ul class="dbg-events" id="dbgEvents"><li><span class="t">--:--:--</span><span>暂无达标事件</span></li></ul>
+  </section>
+
+  <script>
+  (function(){
+    'use strict';
+    function param(name){
+      try{var raw=new URLSearchParams(location.search).get(name);if(raw!=null&&raw!=='')return decodeURIComponent(raw)}catch(e){}
+      var m=new RegExp('[?&]'+name+'=([^&]*)').exec(location.search);
+      return m?decodeURIComponent(m[1].replace(/\+/g,' ')):'';
+    }
+    var grade=param('grade')||'--', className=param('className')||param('classroomName')||'--';
+    document.getElementById('gradeText').textContent=grade;
+    document.getElementById('classText').textContent=className;
+
+    var api=window.stageApi||null, grain='day', ranking=null;
+    var $=(id)=>document.getElementById(id);
+    var pad=(n)=>String(n).padStart(2,'0');
+    function clock(){
+      var d=new Date();
+      $('clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    }
+    setInterval(clock,1000); clock();
+
+    function setWindowLabel(session){
+      var w=session&&session.currentWindow;
+      var next=session&&session.nextWindow;
+      if(w){
+        $('windowText').textContent=w.label||(w.start+'–'+w.end)+' · 读书中';
+        $('remainValue').textContent=session.minutesLeft!=null?session.minutesLeft:'--';
+        $('remainBar').style.width=Math.min(100,Math.max(4,(session.minutesLeft||0)*2))+'%';
+      }else if(next){
+        $('windowText').textContent='下一时段 '+(next.label||(next.start+'–'+next.end));
+        $('remainValue').textContent='--'; $('remainBar').style.width='0%';
+      }else{
+        $('windowText').textContent='未配置读书时段';
+        $('remainValue').textContent='--'; $('remainBar').style.width='0%';
+      }
+    }
+    function setState(state){
+      var chip=$('stateChip'), text=$('stateText');
+      chip.className='state';
+      var map={IDLE:'待机 · 等待声压',WARMING:'充能中 · 请继续朗读',REWARD:'达标 · 奖励触发',COOLDOWN:'冷却中 · 稍后继续'};
+      if(state==='REWARD'||state==='WARMING'||state==='COOLDOWN') chip.classList.add(state==='REWARD'?'reward':state==='WARMING'?'warming':'live');
+      else if(state==='LIVE') chip.classList.add('live');
+      text.textContent=map[state]||state||'待机';
+    }
+    function setDb(db){
+      if(!isFinite(db)){$('dbValue').textContent='--';$('dbBar').style.width='0%';return;}
+      var v=Math.round(db*10)/10;
+      $('dbValue').textContent=v.toFixed(1);
+      $('dbBar').style.width=Math.min(100,Math.max(0,(v-30)/70*100))+'%';
+    }
+    function pollSession(){
+      if(!api||!api.getSession)return;
+      Promise.resolve(api.getSession()).then(function(s){
+        if(!s)return;
+        lastSession=s;
+        document.getElementById('gradeText').textContent=s.grade||grade;
+        setWindowLabel(s);
+        setState(s.stageState||s.state);
+        setDb(s.peak);
+      }).catch(function(){});
+    }
+    function renderRanking(r){
+      ranking=r;
+      $('rankScope').textContent=(r&&r.label)||'--';
+      $('updatedAt').textContent=pad(new Date().getHours())+':'+pad(new Date().getMinutes())+':'+pad(new Date().getSeconds())+' 更新';
+      var items=(r&&r.items)||[];
+      var pod=$('podium');
+      if(!items.length){
+        pod.style.display='none'; pod.innerHTML='';
+        $('rankList').innerHTML='<div class="empty">本年级暂无班级或达标数据<br>达标一次后自动上榜</div>';
+        return;
+      }
+      var active=(r&&r.activeClasses!=null)?Number(r.activeClasses):items.filter(function(it){return it.times>0;}).length;
+      var rows=items.map(function(it){
+        return '<div class="row '+(it.rank<=3&&it.times>0?'top ':'')+(it.times>0?'':'zero ')+'" style="animation-delay:'+Math.min((it.rank-1)*18,240)+'ms">'+
+          '<span class="rank">'+String(it.rank).padStart(2,'0')+'</span>'+
+          '<span class="name" title="'+escapeHtml(it.classroomName)+'">'+escapeHtml(it.classroomName)+'</span>'+
+          '<span class="num hot">'+it.times+' 次</span>'+
+          '<span class="num">'+(it.times>0?'累计 '+it.holdMinutes+' 分钟':'--')+'</span></div>';
+      }).join('');
+      if(!active){
+        // 本周期尚无达标：不把 0 次班级排上领奖台，只列出本年级全部班级并说明原因
+        pod.style.display='none'; pod.innerHTML='';
+        var hold=Number((lastT&&lastT.holdSeconds)||0), thr=Number((lastT&&lastT.threshold)||0);
+        var w=lastSession&&(lastSession.currentWindow||lastSession.nextWindow);
+        var note='本周期暂无达标记录，以下为本年级全部班级；在读书时段连续达到阈值后自动计入排行。';
+        if(thr||hold){
+          note+='<br>当前规则：阈值 '+thr+' dB / 需连续 '+hold+' s / 时段 '+(w?(w.start+'–'+w.end):'未取到');
+          if(hold>60) note+='<br><span style="color:#fb7185">持续 '+hold+' s 偏长：声音稍有中断即重新计时，很难达标。建议 5–10 s，并把读书时段设为 20 分钟。</span>';
+          if(!w) note+='<br><span style="color:#fb7185">未检测到读书时段配置，无法产生达标记录。</span>';
+        }
+        $('rankList').innerHTML='<div class="list-note">'+note+'</div>'+rows;
+        return;
+      }
+      pod.style.display='';
+      var max=Math.max(1,items.length?items[0].times:1);
+      pod.innerHTML=[1,0,2].map(function(idx){
+        var it=items[idx]; if(!it)return '<div class="pod"><div class="no">--</div></div>';
+        return '<div class="pod '+(idx===0?'first':'')+'">'+
+          '<div class="no">NO.'+String(it.rank).padStart(2,'0')+'</div>'+
+          '<div class="name" title="'+escapeHtml(it.classroomName)+'">'+escapeHtml(it.classroomName)+'</div>'+
+          '<div class="times">'+it.times+'<small>次</small></div>'+
+          '<div class="bar" style="transform:scaleX('+Math.max(.12,it.times/max)+')"></div></div>';
+      }).join('');
+      $('rankList').innerHTML=rows;
+    }
+    function escapeHtml(s){
+      return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});
+    }
+    function pollRanking(){
+      if(!api||!api.getRankings)return;
+      Promise.resolve(api.getRankings(grain)).then(function(r){if(r)renderRanking(r);}).catch(function(){});
+    }
+    document.querySelectorAll('.tab').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        grain=btn.getAttribute('data-grain');
+        document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b===btn?'true':'false');});
+        pollRanking();
+      });
+    });
+
+    // —— 标题栏窗口控制：最小化 / 最大化↔还原 / 关闭 ——
+    function winAction(action){ try { if(api&&api.windowAction) return Promise.resolve(api.windowAction(action)); } catch(_){} return null; }
+    var btnMin=$('btnWinMin'), btnMax=$('btnWinMax'), titlebar=$('titlebar');
+    if(btnMin) btnMin.addEventListener('click',function(){ winAction('minimize'); });
+    if(btnMax) btnMax.addEventListener('click',function(){ winAction('maximize'); });
+    if(titlebar) titlebar.addEventListener('dblclick',function(e){ if(e.target&&e.target.closest&&e.target.closest('.win-controls'))return; winAction('maximize'); });
+    if(api&&api.onWindowState) api.onWindowState(function(s){
+      var isMax=!!(s&&(s.fullscreen||s.maximized));
+      if(btnMax){
+        btnMax.setAttribute('data-mode', isMax?'restore':'max');
+        btnMax.title=isMax?'还原窗口':'最大化';
+        btnMax.setAttribute('aria-label',btnMax.title);
+      }
+    });
+
+    $('exitBtn').addEventListener('click',function(){
+      if(api&&api.exitStage)api.exitStage();
+      else if(api&&api.windowAction)api.windowAction('close');
+      else window.close();
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&api&&api.exitStage)api.exitStage();});
+    if(api&&api.onSignal) api.onSignal(function(){ /* 桥接 IPC → window 事件，下方统一处理 */ });
+    window.addEventListener('stage-signal',function(e){
+      var d=e.detail||{};
+      if(d.type==='REWARD'){
+        var flag=$('rewardFlag');
+        flag.textContent='读书声 +1 · '+(d.text||'继续保持');
+        flag.classList.remove('show'); void flag.offsetWidth; flag.classList.add('show');
+        if(isFinite(d.peak))setDb(d.peak);
+      }
+    });
+    pollSession(); pollRanking();
+    setInterval(pollSession,4000);
+    setInterval(pollRanking,30000);
+    // 窗口尺寸/最大化变化时按新尺寸重绘画布，保持清晰
+    window.addEventListener('resize',function(){ pollTelemetry(); });
+
+    /* ---------- 常驻实时波形 + 调试面板 ---------- */
+    var dbgOpen=false;
+    var lastT=null, lastSession=null, rankRefreshedForRule=false;
+    var lastFrameCount=0, lastFramePoll=Date.now(), fps=0;
+    // 页面一加载就请求启动麦克风采集：无论时段内外，波形都显示真实声压
+    // （达标判定/上报仍严格限定读书时段，非时段只观察波形）
+    if(api&&api.ensureCapture) Promise.resolve(api.ensureCapture()).then(function(){ pollTelemetry(); });
+    // 遥测常驻轮询：驱动主界面波形（打开激励台即持续刷新，无需展开面板）
+    pollTelemetry();
+    setInterval(pollTelemetry,500);
+    function dbgToggle(open){
+      dbgOpen = (open==null)?!dbgOpen:!!open;
+      var panel=$('dbg'), btn=$('dbgToggle');
+      panel.classList.toggle('open',dbgOpen);
+      panel.setAttribute('aria-hidden',dbgOpen?'false':'true');
+      btn.setAttribute('aria-expanded',dbgOpen?'true':'false');
+      if(dbgOpen) pollTelemetry();
+    }
+    $('dbgToggle').addEventListener('click',function(){dbgToggle();});
+    $('dbgClose').addEventListener('click',function(){dbgToggle(false);});
+    document.addEventListener('keydown',function(e){
+      if((e.key==='d'||e.key==='D') && !/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||'')) dbgToggle();
+    });
+    $('dbgDemo').addEventListener('click',function(){
+      if(!api||!api.toggleDemo)return;
+      Promise.resolve(api.toggleDemo(true)).then(function(r){ if(r&&r.active)$('dbgDemo').classList.add('primary'); pollTelemetry(); });
+    });
+    $('dbgStop').addEventListener('click',function(){
+      if(!api||!api.toggleDemo)return;
+      Promise.resolve(api.toggleDemo(false)).then(function(){$('dbgDemo').classList.remove('primary');pollTelemetry();});
+    });
+    // opt: {lo,hi,step,minor,unit,thresholdLine,axis,padL,padR,padT,padB}
+    // 关键：按 CSS 实际尺寸 × devicePixelRatio 重建画布，避免固定 1600×220 被 CSS 拉伸放大；
+    // 配合固定 dBFS 量程（-80~0），曲线不随环境噪声自动放大，线条 1px 级细腻。
+    function drawWave(id,hist,threshold,hint,opt){
+      var cv=$(id); if(!cv)return;
+      var rect=cv.getBoundingClientRect();
+      if(!rect||rect.width<2||rect.height<2)return;
+      var dpr=Math.min(2,window.devicePixelRatio||1);
+      var W=Math.round(rect.width), H=Math.round(rect.height);
+      var pw=Math.round(W*dpr), ph=Math.round(H*dpr);
+      if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+      var ctx=cv.getContext('2d');
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,W,H);
+      var o=opt||{}, axis=!!o.axis;
+      var lo=(o.lo==null)?30:o.lo, hi=(o.hi==null)?100:o.hi;
+      var span=Math.max(1,hi-lo);
+      var padL=o.padL!=null?o.padL:(axis?46:8), padR=o.padR!=null?o.padR:(axis?16:8);
+      var padT=o.padT!=null?o.padT:(axis?10:6), padB=o.padB!=null?o.padB:(axis?22:6);
+      var plotL=padL, plotR=W-padR, plotT=padT, plotB=H-padB;
+      var plotW=Math.max(10,plotR-plotL), plotH=Math.max(10,plotB-plotT);
+      function yv(db){var t=Math.max(0,Math.min(1,(db-lo)/span));return plotT+(1-t)*plotH;}
+      function xv(i,n){return plotL+(i/Math.max(1,n-1))*plotW;}
+      var mono='"Cascadia Mono","Consolas",monospace';
+      var step=Number(o.step)||20, minor=Number(o.minor)||0;
+      if(minor>0){
+        ctx.strokeStyle='rgba(247,243,236,.035)';ctx.lineWidth=1;
+        for(var v=lo;v<=hi+0.001;v+=minor){
+          if(Math.abs(v%step)<0.001)continue;
+          var ym=Math.round(yv(v))+.5;
+          ctx.beginPath();ctx.moveTo(plotL,ym);ctx.lineTo(plotR,ym);ctx.stroke();
+        }
+      }
+      ctx.strokeStyle='rgba(247,243,236,.085)';ctx.lineWidth=1;
+      ctx.font='10px '+mono;ctx.fillStyle='rgba(169,162,152,.72)';ctx.textAlign='right';ctx.textBaseline='middle';
+      for(var v2=lo;v2<=hi+0.001;v2+=step){
+        var y1=Math.round(yv(v2))+.5;
+        ctx.beginPath();ctx.moveTo(plotL,y1);ctx.lineTo(plotR,y1);ctx.stroke();
+        if(axis)ctx.fillText(String(Math.round(v2)),plotL-8,Math.max(7,Math.min(H-7,y1)));
+      }
+      if(axis){
+        var divs=6;
+        ctx.strokeStyle='rgba(247,243,236,.045)';ctx.lineWidth=1;
+        for(var k=0;k<=divs;k++){
+          var gx=Math.round(plotL+plotW*k/divs)+.5;
+          ctx.beginPath();ctx.moveTo(gx,plotT);ctx.lineTo(gx,plotB);ctx.stroke();
+        }
+        ctx.strokeStyle='rgba(247,243,236,.10)';
+        ctx.beginPath();ctx.moveTo(plotL,Math.round(plotB)+.5);ctx.lineTo(plotR,Math.round(plotB)+.5);ctx.stroke();
+        var dur=0;
+        if(hist&&hist.length>=2){
+          var t0=Number(hist[0][1]),t1=Number(hist[hist.length-1][1]);
+          if(isFinite(t0)&&isFinite(t1)&&t1>t0)dur=Math.max(0,(t1-t0)/1000);
+        }
+        ctx.fillStyle='rgba(122,116,105,.9)';ctx.font='10px '+mono;ctx.textBaseline='top';
+        ctx.textAlign='left';ctx.fillText(dur>=0.2?('-'+dur.toFixed(dur>=10?0:1)+'s'):'实时',plotL,plotB+6);
+        ctx.textAlign='center';if(dur>=0.2)ctx.fillText('-'+((dur/2)).toFixed(dur>=10?0:1)+'s',plotL+plotW/2,plotB+6);
+        ctx.textAlign='right';ctx.fillText('现在',plotR,plotB+6);
+        if(o.unit){ctx.fillStyle='rgba(122,116,105,.75)';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(o.unit,plotL,6);}
+      }
+      var line=(o.thresholdLine===undefined)?threshold:o.thresholdLine;
+      if(line!=null&&isFinite(line)){
+        ctx.strokeStyle='rgba(56,189,248,.42)';ctx.lineWidth=1;ctx.setLineDash([5,5]);
+        var yl=yv(line);
+        ctx.beginPath();ctx.moveTo(plotL,yl);ctx.lineTo(plotR,yl);ctx.stroke();ctx.setLineDash([]);
+      }
+      if(!hist||hist.length<2){
+        if(hint){ctx.fillStyle='rgba(247,243,236,.55)';ctx.font='13px '+mono;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(hint,(plotL+plotR)/2,(plotT+plotB)/2);}
+        return;
+      }
+      var pts=[];
+      for(var i2=0;i2<hist.length;i2++){
+        var v3=Number(hist[i2][0]);
+        if(!isFinite(v3))continue;
+        pts.push([xv(i2,hist.length),yv(v3)]);
+      }
+      if(pts.length<2)return;
+      var lastP=pts[pts.length-1];
+      ctx.save();
+      ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0],pts[0][1]);
+      for(var p=1;p<pts.length-1;p++){
+        var mx=(pts[p][0]+pts[p+1][0])/2, my=(pts[p][1]+pts[p+1][1])/2;
+        ctx.quadraticCurveTo(pts[p][0],pts[p][1],mx,my);
+      }
+      ctx.lineTo(lastP[0],lastP[1]);
+      var grad=ctx.createLinearGradient(plotL,0,plotR,0);
+      grad.addColorStop(0,'#ff8a3d');grad.addColorStop(.5,'#7dd3fc');grad.addColorStop(1,'#ffc861');
+      ctx.shadowColor='rgba(56,189,248,.28)';ctx.shadowBlur=5;
+      ctx.strokeStyle=grad;ctx.lineWidth=1.6;ctx.stroke();
+      ctx.shadowBlur=0;
+      ctx.lineTo(lastP[0],plotB);ctx.lineTo(pts[0][0],plotB);ctx.closePath();
+      var fill=ctx.createLinearGradient(0,plotT,0,plotB);
+      fill.addColorStop(0,'rgba(56,189,248,.16)');fill.addColorStop(1,'rgba(56,189,248,0)');
+      ctx.fillStyle=fill;ctx.fill();
+      // 末端采样点标记
+      ctx.fillStyle='rgba(255,200,97,.20)';ctx.beginPath();ctx.arc(lastP[0],lastP[1],6,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ffc861';ctx.beginPath();ctx.arc(lastP[0],lastP[1],2.2,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+      if(hint){
+        ctx.font='12px '+mono;ctx.textAlign='center';ctx.textBaseline='middle';
+        var tw=ctx.measureText(hint).width, hx=(plotL+plotR)/2, hy=plotT+20;
+        ctx.fillStyle='rgba(12,11,10,.78)';ctx.fillRect(hx-tw/2-10,hy-11,tw+20,22);
+        ctx.strokeStyle='rgba(251,113,133,.38)';ctx.lineWidth=1;ctx.strokeRect(hx-tw/2-10+.5,hy-11+.5,tw+20,22);
+        ctx.fillStyle='rgba(251,113,133,.94)';ctx.fillText(hint,hx,hy);
+      }
+    }
+    function pollTelemetry(){
+      if(!api||!api.getTelemetry)return;
+      Promise.resolve(api.getTelemetry()).then(function(t){
+        if(!t)return;
+        lastT=t;
+        // 首次拿到真实规则后刷新一次排行，让空态说明带上阈值/持续秒数
+        if(!rankRefreshedForRule){rankRefreshedForRule=true;pollRanking();}
+        var modeMap={demo:'演示模式',mic:'麦克风采集中',off:'待机'};
+        var sm={IDLE:'空闲 IDLE',WARMING:'充能中 WARMING',REWARD:'达标 REWARD!',COOLDOWN:'冷却 COOLDOWN'};
+        var ms=(t.micStatus&&t.micStatus.status)||'';
+        var statusMap={starting:'正在连接麦克风…',ok:'麦克风采集中',denied:'麦克风权限被拒绝',
+          'no-device':'未检测到麦克风设备',unsupported:'环境不支持麦克风',
+          muted:'麦克风被系统静音',unmuted:'麦克风已恢复',busy:'麦克风被其它程序占用'};
+        var hintMap={starting:'正在连接麦克风…请稍候',
+          denied:'麦克风权限被拒绝 · Windows 设置→隐私和安全性→麦克风：开启「允许桌面应用访问麦克风」',
+          'no-device':'未检测到麦克风 · 请检查麦克风是否已插入并被系统识别',
+          unsupported:'当前环境不支持麦克风采集',
+          muted:'麦克风轨道被系统静音 · 请在 设置→系统→声音→输入 取消静音并调高音量',
+          busy:'麦克风被其它程序占用或禁用 · 关闭占用程序后重试'};
+        $('lwMode').textContent=(statusMap[ms]||modeMap[t.mode]||t.mode||'待机');
+        $('lwDb').textContent=isFinite(t.currentDb)?t.currentDb.toFixed(1):'--';
+        // 帧速率：证明采集链路在跑（即使电平静音，帧数也应持续递增）
+        var fc=Number(t.frameCount)||0, nowTs=Date.now(), dt=nowTs-lastFramePoll;
+        if(dt>=400){
+          if(lastFrameCount>0||fc>0) fps=Math.max(0,(fc-lastFrameCount)/dt*1000);
+          lastFrameCount=fc; lastFramePoll=nowTs;
+        }
+        // 麦克风原始电平探针：区分"没采到声音"(-120)与"采到了但换算/阈值问题"
+        var raw=isFinite(t.rawDbfs)?t.rawDbfs:-120;
+        var peakRaw=isFinite(t.peakRawDbfs)?t.peakRawDbfs:-120;
+        var rawEl=$('lwRaw');
+        if(rawEl){
+          rawEl.textContent='MIC '+raw.toFixed(0)+' dBFS';
+          rawEl.style.color=(peakRaw<=-110)?'#fb7185':''; // 一直静音标红
+          rawEl.title='麦克风原始电平峰值 '+peakRaw.toFixed(0)+' dBFS · 若持续约-120表示麦克风没采到声音（检查设备/权限/输入音量），正常说话应有 -60~-20';
+        }
+        // 诊断行：帧率 / 设备 / 采样率 / 峰值 / 上下文状态，一眼定位故障层
+        var diag=$('lwDiag');
+        if(diag){
+          var dev=t.device||'--';
+          var bits=['帧 <b>'+fps.toFixed(0)+'/s</b>','设备 '+escapeHtml(dev),
+            '采样率 '+(t.sampleRate||'--')+' Hz','峰值 '+peakRaw.toFixed(0)+' dBFS',
+            'AudioContext '+(t.ctxState||'--')];
+          if(t.trackMuted)bits.push('<span class="warn">轨道被静音</span>');
+          if(t.readyState)bits.push('轨道 ' + escapeHtml(t.readyState));
+          diag.innerHTML=bits.join(' <span>·</span> ');
+        }
+        // 主波形直接画采集到的原始 dBFS：固定 -80~0 量程 + 20dB 主刻度，不再自动放大或纵向拉伸
+        var hist=t.rawHistory&&t.rawHistory.length?t.rawHistory:(t.history||[]);
+        var age=(t.lastFrameAgeMs==null)?-1:Number(t.lastFrameAgeMs);
+        var silent=peakRaw<=-110;
+        var hint='';
+        if(hist.length<2||age<0||age>3000) hint='未收到采集帧 · 请完全退出旧客户端后用最新安装包重装';
+        else if(silent) hint='麦克风持续静音（'+peakRaw.toFixed(0)+' dBFS）· 检查 Windows 麦克风权限 / 默认输入设备 / 输入音量';
+        else if(ms==='denied'||ms==='no-device'||ms==='muted'||ms==='busy') hint=hintMap[ms];
+        drawWave('lwWave',hist,t.threshold||60,hint,
+          {lo:-80,hi:0,step:20,minor:10,unit:'dBFS',thresholdLine:null,axis:true,padL:46,padR:16,padT:10,padB:22});
+        // 调试面板（展开时同步更新）
+        $('dbgMode').textContent=modeMap[t.mode]||t.mode;
+        $('dbgDb').textContent=isFinite(t.currentDb)?t.currentDb.toFixed(1):'--';
+        $('dbgState').textContent=sm[t.state]||t.state||'空闲 IDLE';
+        $('dbgHold').textContent=(t.holdMs/1000).toFixed(1)+' / '+(t.holdTarget/1000).toFixed(1)+' s';
+        drawWave('dbgWave',t.history||[],t.threshold||60);
+        var rules=[['分贝阈值',(t.threshold||0)+' dB'],['持续秒数',(t.holdSeconds||0)+' s'],
+          ['采样窗口',(t.windowSeconds||0)+' s'],['帧达标比例',Number(t.frameRatio||0).toFixed(2)],
+          ['奖励冷却',(t.cooldownSeconds||0)+' s'],['课时上限',(t.maxRewards||0)+' 次']];
+        $('dbgRule').innerHTML=rules.map(function(r){return '<div><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>';}).join('');
+        $('dbgCount').textContent=t.todayCount||0;
+        $('dbgPeak').textContent=(t.todayPeak>0?t.todayPeak.toFixed(1):'--');
+        $('dbgStreak').textContent=t.streak||0;
+        var evs=t.events||[];
+        $('dbgEvents').innerHTML=evs.length?evs.map(function(ev){
+          var d=new Date(ev.time),tm=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+          return '<li><span class="t">'+tm+'</span><span>'+escapeHtml(ev.text||'')+'</span><span class="p">'+(isFinite(ev.peak)?ev.peak.toFixed(1):'--')+' dB</span></li>';
+        }).join(''):'<li><span class="t">--:--:--</span><span>暂无达标事件</span></li>';
+        $('dbgDemo').classList.toggle('primary',t.mode==='demo');
+      }).catch(function(){});
+    }
+  })();
+  </script>
+  <script>
+  // 入场动画守卫：只有当浏览器真的在产帧时才启用动画；若 1 秒后仍有元素停在透明态，
+  // 直接切 no-motion 强制可见（防止锁屏/远程桌面/低端显卡下动画不推进导致整页发黑）。
+  (function(){
+    var root=document.documentElement;
+    function enableMotion(){ root.classList.add('motion'); }
+    if(window.requestAnimationFrame){
+      requestAnimationFrame(function(){ requestAnimationFrame(enableMotion); });
+    }
+    setTimeout(function(){
+      try{
+        var els=document.querySelectorAll('.motto-line,h1.motto em,.hero,.wave-panel,.row,.pod');
+        for(var i=0;i<els.length;i++){
+          if(parseFloat(getComputedStyle(els[i]).opacity)<0.05){ root.classList.add('no-motion'); break; }
+        }
+      }catch(e){}
+    },1000);
+  })();
+  </script>
+</body>
+</html>

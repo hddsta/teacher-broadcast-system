@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Teacher Broadcast System · 设备绑定</title>
+<style>
+  /* 定调：工业广播台 —— 暖近黑底 + 琥珀橙品牌角标；所有窗口统一 TBS 标识 */
+  :root {
+    --ink: #0c0b0a;
+    --panel: #151311;
+    --panel-2: #1c1916;
+    --line: rgba(245, 241, 234, .12);
+    --line-strong: rgba(245, 241, 234, .22);
+    --text: #f5f1ea;
+    --muted: #a2988d;
+    --faint: #7c7267;
+    --accent: #ff6b2c;
+    --accent-deep: #e2521a;
+    --accent-ink: #1a1208;
+    --ok: #4ade80;
+    --err: #ff7b72;
+    --mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    --display: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate", "Microsoft YaHei", sans-serif;
+    --body: "Microsoft YaHei", "PingFang SC", sans-serif;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { height: 100%; }
+  body {
+    font-family: var(--body); color: var(--text);
+    background:
+      radial-gradient(38rem 26rem at 8% -6%, rgba(255, 107, 44, .16), transparent 62%),
+      radial-gradient(30rem 24rem at 100% 108%, rgba(245, 241, 234, .05), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(245, 241, 234, .022) 0 1px, transparent 1px 64px),
+      var(--ink);
+    min-height: 100vh; padding: 14px;
+  }
+
+  /* TBS 品牌角标：橙底墨字 + 右下切角，跨窗口统一 */
+  .tbs-mark {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 42px; height: 42px; padding-bottom: 1px;
+    font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate", "Arial Narrow", sans-serif;
+    font-size: 14.5px; font-weight: 700; letter-spacing: .03em; line-height: 1; color: var(--accent-ink);
+    background: linear-gradient(160deg, #ff8a4d 0%, #ff6b2c 46%, #e2521a 100%);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%);
+    filter: drop-shadow(0 4px 12px rgba(226, 82, 26, .34));
+  }
+
+  .card {
+    position: relative; width: 566px; max-width: 100%; margin: 0 auto;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 14px;
+    padding: 22px 34px 20px; box-shadow: 0 28px 80px rgba(0, 0, 0, .55);
+  }
+  .card::before {
+    content: ""; position: absolute; left: 0; top: 26px; width: 3px; height: 58px;
+    background: linear-gradient(180deg, var(--accent), rgba(255, 107, 44, 0));
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .brand-text { display: flex; flex-direction: column; gap: 3px; line-height: 1.08; }
+  .brand-cn { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: .03em; }
+  .brand-en {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 600;
+    letter-spacing: .16em; text-transform: uppercase; color: #d9a17f;
+  }
+  .kicker {
+    margin-left: auto; font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
+    color: var(--faint); text-transform: uppercase; white-space: nowrap;
+  }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 10px 0 12px; line-height: 1.7; }
+  .rule { height: 1px; background: var(--line); }
+
+  label { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: #d8ccbd; margin: 12px 0 6px; }
+  label::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(255, 107, 44, .7); }
+  input {
+    width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: #0b0a09; color: var(--text); padding: 0 13px; font-size: 13.5px; outline: none;
+    font-family: var(--mono); transition: border-color .18s var(--ease), box-shadow .18s var(--ease), background .18s var(--ease);
+  }
+  input::placeholder { color: var(--faint); font-family: var(--body); font-size: 12.5px; }
+  input:focus { border-color: var(--accent); background: #100d0b; box-shadow: 0 0 0 3px rgba(255, 107, 44, .16); }
+  .hint { color: var(--faint); font-size: 11px; margin-top: 4px; line-height: 1.55; }
+
+  button {
+    width: 100%; height: 42px; margin-top: 14px; border: 0; border-radius: 8px;
+    background: linear-gradient(180deg, #ff7d43, #ee5a1e); color: var(--accent-ink);
+    font-size: 14.5px; font-weight: 700; letter-spacing: .04em; cursor: pointer;
+    box-shadow: 0 8px 20px rgba(226, 82, 26, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
+    transition: transform .16s var(--ease), filter .16s var(--ease), box-shadow .16s var(--ease);
+  }
+  button:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(226, 82, 26, .34), inset 0 1px 0 rgba(255, 255, 255, .35); }
+  button:active:not(:disabled) { transform: translateY(0); filter: brightness(.96); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .msg { margin-top: 6px; font-size: 12px; min-height: 16px; line-height: 1.5; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--err); }
+
+  .steps {
+    margin-top: 8px; padding: 9px 13px; border-radius: 8px;
+    background: rgba(255, 107, 44, .055); border: 1px solid rgba(255, 107, 44, .16); border-left: 2px solid var(--accent);
+    font-size: 11.5px; color: var(--muted); line-height: 1.75;
+  }
+  .steps b { color: #ffb48f; font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; font-weight: 600; margin-right: 6px; }
+  .steps .sep { color: var(--faint); margin: 0 5px; }
+  @media (prefers-reduced-motion: reduce) { input, button { transition: none; } button:hover:not(:disabled) { transform: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">
+    <span class="tbs-mark" aria-hidden="true">TBS</span>
+    <div class="brand-text">
+      <span class="brand-cn">教师喊话系统</span>
+      <span class="brand-en">Teacher Broadcast System</span>
+    </div>
+    <span class="kicker">Device Setup</span>
+  </div>
+  <p class="sub">首次使用需要连接局域网服务端，并绑定本教室的设备令牌。绑定后即可接收教师端发送的喊话与公告。</p>
+  <div class="rule"></div>
+
+  <label>服务端地址</label>
+  <input id="serverUrl" value="http://localhost:8080" placeholder="例如：http://192.168.1.10:8080" spellcheck="false" />
+  <div class="hint">填写安装服务端那台电脑的局域网 IP，端口默认 8080。</div>
+
+  <label>设备令牌</label>
+  <input id="token" placeholder="请在 Web 后台「教室管理」中复制" spellcheck="false" />
+  <div class="hint">令牌区分大小写，绑定后会自动记住，无需重复输入。</div>
+
+  <button id="submit">绑定设备并启动</button>
+  <div id="msg" class="msg"></div>
+
+  <div class="steps">
+    <b>使用步骤</b>① 服务端双击「启动服务端.bat」<span class="sep">/</span>② 浏览器登录后台「教室管理」<span class="sep">/</span>③ 复制设备令牌<span class="sep">/</span>④ 粘贴到此处完成绑定
+  </div>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  $('submit').addEventListener('click', async () => {
+    const btn = $('submit');
+    btn.disabled = true;
+    btn.textContent = '正在连接…';
+    $('msg').className = 'msg';
+    $('msg').textContent = '';
+    try {
+      const result = await window.clientApi.bind({
+        serverUrl: $('serverUrl').value,
+        token: $('token').value,
+      });
+      $('msg').className = 'msg ' + (result.ok ? 'ok' : 'err');
+      $('msg').textContent = result.message;
+      if (!result.ok) { btn.disabled = false; btn.textContent = '绑定设备并启动'; }
+    } catch (e) {
+      $('msg').className = 'msg err';
+      $('msg').textContent = '发生错误：' + e.message;
+      btn.disabled = false;
+      btn.textContent = '绑定设备并启动';
+    }
+  });
+  $('token').addEventListener('keydown', e => { if (e.key === 'Enter') $('submit').click(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>读书声采集</title>
+  <style>html,body{margin:0;background:#000;color:#fff;font:12px sans-serif}</style>
+</head>
+<body>
+<script>
+  // 隐藏采集页：只把麦克风帧换算成 dBFS 数值发给主进程。
+  // 隐私红线：不保存、不转发任何 PCM 样本，只发送 { dbfs, frameMs } 两个数字。
+  (function () {
+    var ctx = null, analyser = null, stream = null, buf = null, buf8 = null, timer = 0, running = false, sink = null, frameCount = 0;
+    // 关键修复：采集窗是 show:false 的隐藏 1x1 窗口，Chromium 会把不可见窗口的
+    // requestAnimationFrame 暂停/节流到几乎不执行 —— 放歌也采不到任何一帧，波形永远静止。
+    // 改用 setInterval 定时器驱动采样（配合主进程 backgroundThrottling:false 与启动开关）。
+    function sendDb() {
+      if (!running || !analyser || !buf || !buf8) return;
+      // AudioContext 在隐藏窗口可能停在 suspended：持续尝试恢复，读到的数据才会是真实声压
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
+      // 双路取数：float 与 byte 两条 API 实现不同，个别音频栈下其中一路恒为 0，取较大者兜底。
+      analyser.getFloatTimeDomainData(buf);
+      analyser.getByteTimeDomainData(buf8);
+      var sumF = 0, sumB = 0, peakF = 0, peakB = 0;
+      for (var i = 0; i < buf.length; i++) {
+        sumF += buf[i] * buf[i];
+        var v = (buf8[i] - 128) / 128; // byte: 128=静音
+        sumB += v * v;
+        var af = Math.abs(buf[i]), ab = Math.abs(v);
+        if (af > peakF) peakF = af;
+        if (ab > peakB) peakB = ab;
+      }
+      var rmsF = Math.sqrt(sumF / buf.length);
+      var rmsB = Math.sqrt(sumB / buf8.length);
+      var rms = Math.max(rmsF, rmsB);
+      var dbfs = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
+      frameCount++;
+      window.readingApi.sendFrame({
+        dbfs: isFinite(dbfs) ? dbfs : -120,
+        peak: 20 * Math.log10(Math.max(peakF, peakB) || 1e-6),
+        frames: frameCount,
+        frameMs: Math.round((buf.length / (ctx ? ctx.sampleRate : 44100)) * 1000 * 1000) / 1000,
+      });
+    }
+    // 状态回传支持附加诊断字段（设备名/采样率/静音/设备列表），供激励台直接显示故障原因
+    function reportStatus(status, detail, extra) {
+      var payload = { status: status, detail: detail || '' };
+      if (extra) { for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) payload[k] = extra[k]; } }
+      try { if (window.readingApi && window.readingApi.sendStatus) window.readingApi.sendStatus(payload); } catch (_) {}
+    }
+    function startMic() {
+      if (running || stream) return; // 幂等：避免重复启动导致多次 getUserMedia / 多段流
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error('[读书声] 环境不支持麦克风采集');
+        reportStatus('unsupported', '环境不支持麦克风采集');
+        return;
+      }
+      reportStatus('starting', '');
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+        .then(function (s) {
+          stream = s;
+          var AC = window.AudioContext || window.webkitAudioContext;
+          ctx = new AC();
+          if (ctx.state === 'suspended') ctx.resume();
+          var source = ctx.createMediaStreamSource(stream);
+          analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+          buf = new Float32Array(analyser.fftSize);
+          buf8 = new Uint8Array(analyser.fftSize);
+          source.connect(analyser);
+          // 关键兼容性修复：MediaStreamSource 是外部音频源，部分 Chromium/Electron 版本
+          // 只有音频图连到 destination 才会真正拉取渲染，否则 analyser 恒读到静音（波形不动）。
+          // 经 0 增益 sink 连接：保证渲染但不外放、不产生啸叫/回声。
+          sink = ctx.createGain(); sink.gain.value = 0;
+          analyser.connect(sink); sink.connect(ctx.destination);
+          running = true;
+          if (timer) clearInterval(timer);
+          timer = setInterval(sendDb, 50); // 20fps 采样：隐藏窗口下定时器稳定，波形跟手且小于帧窗口容量
+          sendDb();
+          var track = (s.getAudioTracks && s.getAudioTracks()[0]) || null;
+          var desc = {
+            device: (track && track.label) || '默认设备',
+            sampleRate: ctx.sampleRate,
+            muted: !!(track && track.muted),
+            readyState: (track && track.readyState) || '',
+            ctxState: ctx.state,
+          };
+          // 轨道被系统静音/断开时主动回报，避免"帧在跑但永远 -120"却看不出原因
+          if (track) {
+            track.onmute = function () { reportStatus('muted', '麦克风轨道被系统静音', { muted: true }); };
+            track.onunmute = function () { reportStatus('unmuted', '麦克风轨道恢复', { muted: false }); };
+          }
+          var devicesP = navigator.mediaDevices.enumerateDevices
+            ? navigator.mediaDevices.enumerateDevices().then(function (ds) {
+                return ds.filter(function (d) { return d.kind === 'audioinput'; })
+                         .map(function (d) { return d.label || '(未命名输入设备)'; });
+              }).catch(function () { return []; })
+            : Promise.resolve([]);
+          devicesP.then(function (devices) {
+            desc.devices = devices;
+            if (!devices.length) reportStatus('no-device', '系统未列出任何音频输入设备', desc);
+            else reportStatus('ok', '麦克风采集已启动', desc);
+            console.log('[读书声] 采集已启动 · 设备=' + desc.device + ' · 输入设备数=' + devices.length + ' · AudioContext=' + ctx.state);
+          });
+        })
+        .catch(function (e) {
+          var name = e && e.name ? e.name : '';
+          var detail = name + ' ' + (e && e.message ? e.message : '');
+          // NotAllowedError/PermissionDeniedError=权限被拒；NotFoundError=无设备；NotReadableError=设备被占用/被系统禁用
+          var st = name.indexOf('NotFound') >= 0 ? 'no-device'
+            : (name.indexOf('NotReadable') >= 0 ? 'busy' : 'denied');
+          reportStatus(st, detail);
+          console.error('[读书声] 麦克风授权失败：' + detail);
+        });
+    }
+    function stopMic() {
+      running = false;
+      if (timer) { clearInterval(timer); timer = 0; }
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      if (ctx) { ctx.close().catch(function () {}); ctx = null; }
+      analyser = null; buf = null; buf8 = null; sink = null;
+      console.log('[读书声] 麦克风采集已停止');
+    }
+    if (window.readingApi) { window.readingApi.onStart(startMic); window.readingApi.onStop(stopMic); }
+  })();
+</script>
+</body>
+</html>

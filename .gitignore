@@ -1,0 +1,49 @@
+# ============================================================
+# 教师喊话系统 · Git 忽略清单
+# 原则：源码/脚本/文档入库；运行数据、密钥、构建产物、大文件不入库
+# 最后更新：2026-12-21
+# ============================================================
+
+# ---------- 密钥与本地配置（绝不入库）----------
+.env
+.env.*
+!.env.example
+教师喊话系统-局域网版/server/config.json
+!教师喊话系统-局域网版/server/config.example.json
+教师喊话系统-局域网版/server/data/
+教师喊话系统-局域网版/数据备份/
+
+# ---------- Node 依赖 ----------
+node_modules/
+**/node_modules/
+
+# ---------- 构建产物 / 打包产物（可由源码重建）----------
+app-bwew51emjuo1/dist/
+_runcheck/build-out/
+_runcheck/build-nosearch/
+_runcheck/build-mobile/
+教师喊话系统-局域网版/客户端源码/dist/
+教师喊话系统-局域网版/客户端安装包/
+教师喊话系统-局域网版/runtime/
+
+# ---------- 运行时生成 ----------
+*.log
+*.err.log
+*.tmp
+*.temp
+port.tmp.bat
+*.corrupt-*
+teacher-shout-client-config.json
+binding-events.log
+
+# ---------- 系统文件 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+
+# ---------- 说明 ----------
+# web/ 整体保留入库：index.html 含手工注入的自检/品牌/顶栏/授权脚本（不在源码里），
+# 且入口与 assets 的 hash 文件名强绑定；忽略 assets 会导致恢复后前端白屏。
+# web/assets 可由 app-bwew51emjuo1 源码 vite build 重建，但为「开箱即回退」仍入库。
+# 正式部署时请走「更新前备份.bat / 还原数据.bat」，Git 不承载数据。

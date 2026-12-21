@@ -1,0 +1,94 @@
+{
+  "$comment": "Q2 隐私合规配置 - 单一事实来源。P3/P4 已于 2026-12-16 由用户确认（见 decisions 段）；P1/P2 仍为 OPEN，确认前不得对外宣称合规。",
+  "version": "1.0.1",
+
+  "core": {
+    "principle": "data_minimization",
+    "$comment_principle": "数据最小化：只采集、只传输、只存储达标聚合指标，不触碰原始音频。",
+    "collect_raw_audio": false,
+    "persist_raw_audio": false,
+    "transmit_raw_audio": false,
+    "audio_memory_max_ms": 250,
+    "$comment_audio": "音频帧仅在内存环形缓冲中驻留不超过 250ms，用于 RMS 计算，之后立即丢弃，绝不上报。"
+  },
+
+  "consent": {
+    "$comment": "对应 P1/P2：告知同意。默认 do_notice + no_personal_sign（场所告知，不逐人征签）。P1/P2 仍待确认。",
+    "enabled": true,
+    "mode": "venue_notice",
+    "$comment_mode": "venue_notice=场所告示(一体机常驻文案)；opt_in=逐人同意(需 P1 确认后启用)",
+    "notice_text": "",
+    "$comment_notice_text": "OPEN P2：学校规定文本，留空表示待填；未填时界面显示通用占位并禁止对外宣称已合规。",
+    "notice_dismissible": false,
+    "require_personal_consent": false,
+    "block_collection_if_no_consent": true
+  },
+
+  "report": {
+    "$comment": "上报字段白名单 - 服务端与客户端共用，任何白名单外字段在上报前被剥离、在落库前被拒收。",
+    "allowed_fields": [
+      "classroom_id", "grade", "school_id", "triggered_at",
+      "peak_db", "avg_db", "hold_seconds", "session_key", "client_version"
+    ],
+    "forbidden_field_patterns": [
+      "audio", "pcm", "sample", "wave", "wav", "raw", "buffer", "blob",
+      "voice", "record", "data_uri", "base64", "student", "name", "person"
+    ],
+    "max_string_length": 80,
+    "max_number_abs": 100000,
+    "max_items_per_batch": 200
+  },
+
+  "offline_buffer": {
+    "$comment": "断网时仅缓存指标，不缓存音频；容量与过期双上限，防止无限增长。",
+    "enabled": true,
+    "max_items": 500,
+    "max_age_hours": 72,
+    "flush_on_reconnect": true
+  },
+
+  "retention": {
+    "$comment": "对应 P3/Q8：用户已确认(2026-12-16)——明细保留 365 天（一学年）、聚合长期保留、每日自动清理。生效值以本段为准。",
+    "event_days": 365,
+    "daily_days": 0,
+    "$comment_daily": "0 = 聚合表长期保留，不清理。",
+    "auto_clean_enabled": true,
+    "clean_interval_minutes": 1440
+  },
+
+  "access": {
+    "$comment": "作用域过滤在服务端强制，不依赖前端隐藏。",
+    "enforce_server_side": true,
+    "roles": {
+      "admin": { "scope": "school" },
+      "grade_leader": { "scope": "grade", "from_field": "managed_grade" },
+      "teacher": { "scope": "classroom", "from_field": "classroom_ids" }
+    }
+  },
+
+  "subject_rights": {
+    "$comment": "对应 P4：用户已确认(2026-12-16)按默认口径——导出/删除均开启，强制服务端鉴权 + 全程审计日志 + 删除二次确认。生效值以本段为准。",
+    "export_enabled": true,
+    "delete_enabled": true,
+    "require_auth": true,
+    "audit_all_operations": true
+  },
+
+  "decisions": {
+    "$comment": "业务决策确认状态（审计用）。P3/P4 已确认；生效值分别以 retention / subject_rights 段为准（已核对一致）。P1/P2 保持 OPEN，确认前不得对外宣称合规。",
+    "P1": { "status": "open", "value": null, "confirmed_at": null },
+    "P2": { "status": "open", "value": null, "confirmed_at": null },
+    "P3": {
+      "status": "confirmed",
+      "value": { "event_days": 365, "daily_days": 0, "auto_clean_enabled": true, "clean_interval_minutes": 1440 },
+      "confirmed_at": "2026-12-16",
+      "confirmed_by": "user"
+    },
+    "P4": {
+      "status": "confirmed",
+      "value": { "export_enabled": true, "delete_enabled": true, "require_auth": true, "audit_all_operations": true, "delete_confirm_token": "DELETE" },
+      "confirmed_at": "2026-12-16",
+      "confirmed_by": "user"
+    }
+  }
+}

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>今日作业 · 全屏播放</title>
+<style>
+  /* 设计定调：极致极简 + 工业实用 —— 暖近黑背景，超大无衬线中文字，
+     唯一琥珀强调色。记忆点是贯穿顶部的学科色带与底部刻度式进度条，
+     专为教室后排远距离阅读设计：正文 ≥ 60px，逐条全屏。 */
+  :root {
+    --bg: #0e0d0c;
+    --bg-2: #161412;
+    --text: #f5f1ea;
+    --muted: #9a9186;
+    --line: rgba(245,241,234,.12);
+    --accent: #ff6b2c;
+    --display: "Bahnschrift SemiCondensed", "DIN Alternate", "Microsoft YaHei", sans-serif;
+    --body: "Microsoft YaHei", "PingFang SC", sans-serif;
+    --mono: "Consolas", "SFMono-Regular", "JetBrains Mono", monospace;
+    --ease: cubic-bezier(.16,1,.3,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; width: 100%; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--body);
+    display: flex; flex-direction: column; user-select: none;
+  }
+  /* 氛围层：斜向渐变网格 + 颗粒，克制不喧宾夺主 */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(70rem 50rem at 88% -18%, rgba(255,107,44,.14), transparent 58%),
+      radial-gradient(60rem 44rem at -8% 108%, rgba(94,92,230,.09), transparent 55%);
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* 顶部学科色带 */
+  .accent-bar { flex: 0 0 auto; height: 10px; width: 100%; background: var(--accent, #ff6b2c); transition: background .5s var(--ease); }
+
+  header {
+    flex: 0 0 auto; z-index: 1; padding: 22px 5vw 18px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--line); gap: 24px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 18px; }
+  .brand h1 { font-family: var(--display); font-size: clamp(26px, 3.2vw, 46px); letter-spacing: -.02em; font-weight: 800; }
+  .brand .kicker { font-family: var(--mono); font-size: clamp(11px, 1vw, 14px); letter-spacing: .3em; color: var(--accent); text-transform: uppercase; }
+  .clock { font-family: var(--mono); color: var(--muted); font-size: clamp(14px, 1.4vw, 20px); letter-spacing: .08em; white-space: nowrap; }
+  .clock b { color: var(--text); font-weight: 600; }
+
+  /* 主舞台：单条作业 */
+  main { flex: 1 1 auto; min-height: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 3vh 6vw; }
+  .slide { width: 100%; max-width: 1500px; }
+  .slide.enter { animation: slideIn .5s var(--ease); }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+
+  .meta-row { display: flex; align-items: center; gap: clamp(16px, 2.2vw, 34px); flex-wrap: wrap; margin-bottom: clamp(20px, 3vh, 44px); }
+  .subject {
+    font-family: var(--display); font-size: clamp(30px, 4vw, 62px); font-weight: 800; letter-spacing: -.02em;
+    padding: 10px clamp(22px, 3vw, 44px); color: #12100e; background: var(--accent, #ff6b2c);
+    transition: background .5s var(--ease);
+  }
+  .teacher { font-size: clamp(22px, 2.6vw, 40px); color: var(--text); font-weight: 600; }
+  .teacher small { display: block; font-size: clamp(12px, 1.1vw, 16px); color: var(--muted); font-weight: 400; letter-spacing: .1em; margin-bottom: 4px; }
+  .recv { margin-left: auto; font-family: var(--mono); color: var(--muted); font-size: clamp(14px, 1.5vw, 22px); text-align: right; }
+  .recv b { display: block; color: var(--text); font-size: clamp(18px, 2vw, 30px); font-weight: 600; margin-top: 4px; }
+
+  .content {
+    font-size: clamp(40px, 5.4vw, 96px); line-height: 1.42; font-weight: 500; letter-spacing: .01em;
+    white-space: pre-wrap; word-break: break-word; color: var(--text);
+  }
+
+  /* 空态 */
+  .empty { text-align: center; color: var(--muted); }
+  .empty .big { font-family: var(--display); font-size: clamp(48px, 8vw, 130px); font-weight: 800; color: var(--text); letter-spacing: -.03em; }
+  .empty p { margin-top: 20px; font-size: clamp(18px, 2vw, 30px); }
+
+  /* 底部：进度刻度 + 控制 */
+  footer { flex: 0 0 auto; z-index: 1; padding: 0 5vw 26px; }
+  .progress-track { height: 6px; width: 100%; background: var(--line); position: relative; overflow: hidden; }
+  .progress-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); }
+  .foot-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; gap: 20px; flex-wrap: wrap; }
+  .counter { font-family: var(--mono); font-size: clamp(16px, 1.8vw, 24px); letter-spacing: .1em; }
+  .counter b { color: var(--accent); font-size: 1.3em; }
+  .controls { display: flex; align-items: center; gap: 12px; }
+  .controls button {
+    font-family: var(--body); font-size: clamp(13px, 1.2vw, 17px); color: var(--text); cursor: pointer;
+    background: rgba(245,241,234,.06); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 20px; min-height: 48px; transition: background .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
+  }
+  .controls button:hover { background: rgba(255,107,44,.18); border-color: var(--accent); }
+  .controls button.primary { background: var(--accent); border-color: var(--accent); color: #1a1208; font-weight: 800; }
+  .controls button.exit:hover { border-color: #ef4444; color: #ef4444; background: rgba(239,68,68,.12); }
+  .loop-flag { font-family: var(--mono); font-size: clamp(12px, 1.1vw, 16px); color: var(--muted); letter-spacing: .08em; }
+  .loop-flag.on { color: var(--accent); }
+
+  @media (prefers-reduced-motion: reduce) { .slide.enter { animation: none; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="accent-bar" id="bar"></div>
+<header>
+  <div class="brand">
+    <span class="kicker">Today's Homework</span>
+    <h1>今日作业</h1>
+  </div>
+  <div class="clock" id="clock">—</div>
+</header>
+
+<main id="stage">
+  <div class="empty" id="empty">
+    <div class="big">今日暂无作业</div>
+    <p>教师发布后这里会自动播放</p>
+  </div>
+  <div class="slide" id="slide" style="display:none">
+    <div class="meta-row">
+      <span class="subject" id="subject">—</span>
+      <span class="teacher"><small>布置老师</small><span id="teacher">—</span></span>
+      <span class="recv">接收时间<b id="recv">—</b></span>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="progress-track"><div class="progress-fill" id="fill"></div></div>
+  <div class="foot-row">
+    <div class="counter">第 <b id="cur">0</b> / <span id="total">0</span> 条</div>
+    <div class="loop-flag" id="loopflag">↻ 循环播放</div>
+    <div class="controls">
+      <button id="prev">← 上一条</button>
+      <button id="toggle" class="primary">⏸ 暂停</button>
+      <button id="next">下一条 →</button>
+      <button id="exit" class="exit">✕ 退出全屏</button>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const SUBJ_COLORS = ['#ff6b2c','#38bdf8','#a78bfa','#34d399','#fbbf24','#f472b6','#60a5fa','#fb7185'];
+  let items = [];
+  let index = 0;
+  let duration = 15;      // 每页秒数
+  let loop = true;
+  let playing = true;
+  let rafId = null;
+  let startTs = 0;
+
+  function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; } return h; }
+  function colorOf(name) { return SUBJ_COLORS[Math.abs(hashStr(name || '')) % SUBJ_COLORS.length]; }
+
+  function apply(payload) {
+    if (!payload) return;
+    items = Array.isArray(payload.homework) ? payload.homework.slice() : [];
+    duration = Math.min(120, Math.max(3, Number(payload.duration) || 15));
+    loop = payload.loop !== false;
+    if (index >= items.length) index = 0;
+    $('loopflag').textContent = loop ? '↻ 循环播放' : '⤴ 单轮播放';
+    $('loopflag').className = 'loop-flag' + (loop ? ' on' : '');
+    render();
+    restartTimer();
+  }
+
+  function render() {
+    $('cur').textContent = items.length ? (index + 1) : 0;
+    $('total').textContent = items.length;
+    if (!items.length) {
+      $('empty').style.display = '';
+      $('slide').style.display = 'none';
+      $('slide').classList.remove('enter');
+      $('toggle').disabled = true;
+      $('prev').disabled = true;
+      $('next').disabled = true;
+      return;
+    }
+    $('toggle').disabled = false;
+    $('prev').disabled = false;
+    $('next').disabled = false;
+    const h = items[index];
+    const color = colorOf(h.subject);
+    $('bar').style.background = color;
+    $('subject').style.background = color;
+    $('subject').textContent = h.subject || '未分类';
+    $('teacher').textContent = h.teacherName || '未知老师';
+    $('recv').textContent = h.receiveDate || '';
+    $('content').textContent = h.content || '';
+    $('empty').style.display = 'none';
+    $('slide').style.display = '';
+    $('slide').classList.remove('enter');
+    void $('slide').offsetWidth;   // 触发重排以重放入场动画
+    $('slide').classList.add('enter');
+  }
+
+  function tick(ts) {
+    if (!playing || !items.length) return;
+    if (!startTs) startTs = ts;
+    const elapsed = ts - startTs;
+    const pct = Math.min(100, elapsed / (duration * 1000) * 100);
+    $('fill').style.width = pct + '%';
+    if (elapsed >= duration * 1000) {
+      next();
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+  function restartTimer() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    startTs = 0;
+    $('fill').style.width = '0%';
+    if (playing && items.length) rafId = requestAnimationFrame(tick);
+  }
+  function next() {
+    if (!items.length) return;
+    if (index < items.length - 1) index += 1;
+    else if (loop) index = 0;
+    else { playing = false; $('toggle').textContent = '▶ 继续'; index = items.length - 1; render(); restartTimer(); return; }
+    render();
+    restartTimer();
+  }
+  function prev() {
+    if (!items.length) return;
+    index = index > 0 ? index - 1 : (loop ? items.length - 1 : 0);
+    render();
+    restartTimer();
+  }
+  function togglePlay() {
+    if (!items.length) return;
+    playing = !playing;
+    $('toggle').textContent = playing ? '⏸ 暂停' : '▶ 继续';
+    restartTimer();
+  }
+
+  $('prev').onclick = prev;
+  $('next').onclick = next;
+  $('toggle').onclick = togglePlay;
+  $('exit').onclick = () => window.clientApi.closeSlideshow();
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); if (e.key === ' ') togglePlay(); else next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    else if (e.key === 'Escape') { e.preventDefault(); window.clientApi.closeSlideshow(); }
+  });
+
+  function updateClock() {
+    const d = new Date();
+    const wd = ['日','一','二','三','四','五','六'][d.getDay()];
+    const t = d.toLocaleTimeString('zh-CN', { hour12: false });
+    $('clock').innerHTML = '<b>' + wd + '</b> · ' + t;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  window.clientApi.onSlideshowData(apply);
+  window.clientApi.getState().then(s => {
+    apply({ homework: s.homework || [], duration: s.slideshowDuration, loop: s.slideshowLoop, today: s.todayDate });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TBS · Teacher Broadcast System 品牌标识样式</title>
+<style>
+  :root {
+    --ink: #0c0b0a;
+    --panel: #151311;
+    --panel-2: #1c1916;
+    --paper: #f5f1ea;
+    --text: #f5f1ea;
+    --muted: #a2988d;
+    --faint: #7c7267;
+    --line: rgba(245, 241, 234, .12);
+    --accent: #ff6b2c;
+    --accent-deep: #e2521a;
+    --mark-ink: #1a1208;
+    --mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    --display: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate", "Microsoft YaHei", sans-serif;
+    --body: "Microsoft YaHei", "PingFang SC", sans-serif;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--body); color: var(--text); background:
+      radial-gradient(46rem 30rem at 6% -8%, rgba(255, 107, 44, .16), transparent 62%),
+      radial-gradient(34rem 26rem at 100% 108%, rgba(245, 241, 234, .05), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(245, 241, 234, .022) 0 1px, transparent 1px 64px),
+      var(--ink);
+    line-height: 1.7; padding: 40px 20px 64px; min-height: 100vh;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; }
+
+  /* TBS 品牌角标：橙底墨字 + 右下切角（广播票券 / 台标角标） */
+  .tbs-mark {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 32px; height: 32px; padding-bottom: 1px;
+    font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate", "Arial Narrow", sans-serif;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .03em; line-height: 1; color: var(--mark-ink);
+    background: linear-gradient(160deg, #ff8a4d 0%, #ff6b2c 46%, #e2521a 100%);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+    filter: drop-shadow(0 2px 6px rgba(226, 82, 26, .35));
+  }
+  .tbs-mark.sm { width: 22px; height: 22px; font-size: 8.5px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%); }
+  .tbs-mark.lg { width: 72px; height: 72px; font-size: 25px; letter-spacing: .02em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); filter: drop-shadow(0 8px 22px rgba(226, 82, 26, .38)); }
+  .tbs-mark.xl { width: 112px; height: 112px; font-size: 38px; letter-spacing: .02em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); filter: drop-shadow(0 12px 32px rgba(226, 82, 26, .42)); }
+
+  .hero {
+    display: flex; align-items: center; gap: 28px; padding: 38px 40px; border-radius: 16px;
+    background: linear-gradient(160deg, var(--panel-2), var(--panel)); border: 1px solid var(--line);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, .5); position: relative; overflow: hidden;
+  }
+  .hero::after {
+    content: ""; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 107, 44, .16), transparent 66%); pointer-events: none;
+  }
+  .hero-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .kicker { font-family: var(--mono); font-size: 10px; letter-spacing: .22em; color: #d9a17f; text-transform: uppercase; }
+  .hero h1 { font-family: var(--display); font-size: clamp(26px, 4vw, 42px); letter-spacing: -.01em; line-height: 1.04; font-weight: 700; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { color: var(--muted); font-size: 13.5px; max-width: 52ch; }
+  .tagline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: #d8ccbd; border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; }
+
+  h2 { font-size: 17px; margin: 36px 0 14px; display: flex; align-items: center; gap: 10px; }
+  h2::before { content: ""; width: 4px; height: 16px; background: var(--accent); border-radius: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+  .card h3 { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; color: var(--faint); text-transform: uppercase; margin-bottom: 12px; font-weight: 600; }
+  .card p { font-size: 13px; color: var(--muted); }
+  .card p b { color: var(--paper); font-weight: 600; }
+
+  /* 尺寸样张 */
+  .sizes { display: flex; align-items: flex-end; gap: 26px; flex-wrap: wrap; }
+  .size-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .size-item span { font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .06em; }
+
+  /* 明暗底测试 */
+  .on-light { background: #f7f4ee; border-radius: 12px; padding: 24px; color: #1c1917; }
+  .on-dark { background: #0b0a09; border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .lockup { display: flex; align-items: center; gap: 11px; }
+  .lockup .cn { font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: .02em; line-height: 1.05; }
+  .lockup .en { font-family: var(--mono); font-size: 9.5px; letter-spacing: .15em; text-transform: uppercase; line-height: 1.35; }
+  .on-light .lockup .cn { color: #1c1917; }
+  .on-light .lockup .en { color: #9a6a4a; }
+  .on-dark .lockup .cn { color: #f5f1ea; }
+  .on-dark .lockup .en { color: #bda892; }
+
+  /* 色板 */
+  .swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .sw { border-radius: 10px; border: 1px solid var(--line); overflow: hidden; background: var(--panel); }
+  .sw i { display: block; height: 54px; }
+  .sw div { padding: 9px 10px; font-family: var(--mono); font-size: 10px; color: var(--muted); line-height: 1.55; }
+  .sw div b { display: block; color: var(--paper); font-weight: 600; }
+
+  pre {
+    background: #0b0a09; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: #e2d8ca; overflow: auto;
+  }
+  pre .k { color: #ffb48f; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--faint); font-weight: 600; text-transform: uppercase; }
+  td:first-child { color: var(--paper); font-weight: 600; white-space: nowrap; }
+  td { color: var(--muted); }
+  code { font-family: var(--mono); font-size: 11.5px; color: #ffb48f; }
+
+  footer { margin-top: 40px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--faint); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 720px) {
+    .grid { grid-template-columns: 1fr; }
+    .swatches { grid-template-columns: repeat(2, 1fr); }
+    .hero { flex-direction: column; align-items: flex-start; padding: 26px 22px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero, .card { animation: rise .6s var(--ease) both; }
+    .hero { animation-delay: .05s; }
+    .card:nth-child(1) { animation-delay: .12s; }
+    .card:nth-child(2) { animation-delay: .18s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="tbs-mark xl" aria-hidden="true">TBS</span>
+    <div class="hero-text">
+      <span class="kicker">Brand Mark · v1.0 · 2026-12</span>
+      <h1>Teacher <em>Broadcast</em> System</h1>
+      <p>TBS 角标：橙底墨字、右下 45° 切角，像一枚广播台标 / 票券角标。放在客户端顶栏、绑定页、读书激励台与服务端窗口标题里，一眼认出是同一套系统。</p>
+      <div class="tagline">
+        <span class="tag">工业广播台调性</span>
+        <span class="tag">暖近黑底 · 琥珀橙</span>
+        <span class="tag">Bahnschrift SemiCondensed</span>
+      </div>
+    </div>
+  </header>
+
+  <h2>一、构成与语义</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Mark</h3>
+      <p><b>橙底墨字 + 右下切角。</b>三个大写字母等宽压在方形内，切角是唯一装饰，也是记忆点：<b>“切掉一角”＝角标 / 台标</b>，比圆角方块多一分现场设备感。切角不是画上去的图形，而是 <code>clip-path</code> 裁掉底色，放在任何背景上都成立。</p>
+    </div>
+    <div class="card">
+      <h3>Type</h3>
+      <p><b>展示字</b> Bahnschrift SemiCondensed 700（Windows 自带，离线可用），字距 +3%；<b>英文副标</b> 用等宽体全大写，字距 +0.15em，只做陪衬，不抢中文主名。中文名保持「教师喊话系统」。</p>
+    </div>
+  </div>
+
+  <h2>二、尺寸规范</h2>
+  <div class="card">
+    <div class="sizes">
+      <div class="size-item"><span class="tbs-mark xl" aria-hidden="true">TBS</span><span>112 · 封套 / 展示</span></div>
+      <div class="size-item"><span class="tbs-mark lg" aria-hidden="true">TBS</span><span>72 · 引导 / 海报</span></div>
+      <div class="size-item"><span class="tbs-mark" aria-hidden="true">TBS</span><span>32 · 侧边栏 / 顶栏</span></div>
+      <div class="size-item"><span class="tbs-mark sm" aria-hidden="true">TBS</span><span>22 · 激励台标题栏</span></div>
+    </div>
+    <p style="margin-top:14px">最小不低于 <code>22px</code>；再小请改用「英文副标」文字，不要硬缩角标。</p>
+  </div>
+
+  <h2>三、明暗底适配</h2>
+  <div class="grid">
+    <div class="on-dark">
+      <div class="lockup">
+        <span class="tbs-mark" aria-hidden="true">TBS</span>
+        <div><div class="cn">教师喊话系统</div><div class="en">Teacher Broadcast System</div></div>
+      </div>
+    </div>
+    <div class="on-light">
+      <div class="lockup">
+        <span class="tbs-mark" aria-hidden="true">TBS</span>
+        <div><div class="cn">教师喊话系统</div><div class="en">Teacher Broadcast System</div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>四、色值</h2>
+  <div class="swatches">
+    <div class="sw"><i style="background:linear-gradient(160deg,#ff8a4d,#e2521a)"></i><div><b>TBS Orange</b>#FF8A4D → #FF6B2C → #E2521A</div></div>
+    <div class="sw"><i style="background:#1a1208"></i><div><b>Mark Ink</b>#1A1208</div></div>
+    <div class="sw"><i style="background:#0c0b0a"></i><div><b>Warm Black</b>#0C0B0A</div></div>
+    <div class="sw"><i style="background:#f5f1ea"></i><div><b>Paper</b>#F5F1EA</div></div>
+    <div class="sw"><i style="background:#bda892"></i><div><b>Muted Sand</b>#BDA892</div></div>
+  </div>
+
+  <h2>五、落地位置</h2>
+  <table>
+    <tr><th>位置</th><th>用法</th></tr>
+    <tr><td>客户端 · 主窗口顶栏</td><td>32px TBS 角标 + 中文名 + <code>Teacher Broadcast System</code> 副标，连接状态点在右侧</td></tr>
+    <tr><td>客户端 · 设备绑定页</td><td>46px 角标 + 品牌标题，配暖黑卡片与橙色主按钮</td></tr>
+    <tr><td>客户端 · 读书激励台</td><td>22px 角标 + <code>TEACHER BROADCAST SYSTEM</code> 等宽大写字，接「读书声 · 激励台」分隔线</td></tr>
+    <tr><td>管理后台 · 侧边栏</td><td>32px 角标替换原铃铛图标，副标由 Teacher Talk 改为 Teacher Broadcast System</td></tr>
+    <tr><td>服务端窗口 / 控制台</td><td>标题 <code>Teacher Broadcast System - LAN Server</code>，横幅第二行为 <code>Teacher Broadcast System (TBS) · LAN Server</code></td></tr>
+  </table>
+
+  <h2>六、代码片段（可直接复用）</h2>
+  <pre><span class="k">&lt;span class="tbs-mark" aria-hidden="true"&gt;TBS&lt;/span&gt;</span>
+
+.tbs-mark{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:32px; height:32px; padding-bottom:1px;
+  font-family:"Bahnschrift SemiCondensed","Bahnschrift","DIN Alternate",sans-serif;
+  font-size:11.5px; font-weight:700; letter-spacing:.03em; line-height:1;
+  color:#1A1208;
+  background:linear-gradient(160deg,#FF8A4D 0%,#FF6B2C 46%,#E2521A 100%);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
+  filter:drop-shadow(0 2px 6px rgba(226,82,26,.35));
+}</pre>
+
+  <h2>七、窗口标题统一写法</h2>
+  <table>
+    <tr><th>窗口</th><th>标题</th></tr>
+    <tr><td>服务端控制台</td><td><code>Teacher Broadcast System - LAN Server</code></td></tr>
+    <tr><td>客户端主窗口</td><td><code>Teacher Broadcast System · 教室一体机</code></td></tr>
+    <tr><td>客户端绑定窗</td><td><code>Teacher Broadcast System · 设备绑定</code></td></tr>
+    <tr><td>读书激励台</td><td><code>Teacher Broadcast System · 读书声激励台</code></td></tr>
+    <tr><td>浏览器标签</td><td><code>Teacher Broadcast System · 教师喊话系统</code></td></tr>
+  </table>
+
+  <footer>
+    <span>Teacher Broadcast System · TBS Brand Sheet</span>
+    <span>Use with 教师喊话系统（读书声集成版）</span>
+  </footer>
+</div>
+</body>
+</html>

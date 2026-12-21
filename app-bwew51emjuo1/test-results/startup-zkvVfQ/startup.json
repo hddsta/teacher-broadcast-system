@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-12-07T03:08:00.378Z",
+  "status": "passed",
+  "failures": [],
+  "diagnostics": {
+    "startUrl": "http://127.0.0.1:40019/",
+    "finalUrl": "http://127.0.0.1:40019/",
+    "documentStatus": 200,
+    "navigationDurationMs": 1936,
+    "firstScreen": {
+      "looksBlank": false,
+      "visibleContent": true,
+      "pixels": {
+        "mainColorRatio": 0.965875,
+        "uniqColors": 263,
+        "nearlyUniform": false
+      }
+    },
+    "title": "",
+    "textHead": "教师喊话系统\n\nTeacher Paging System\n\n登录\n请输入您的账号和密码\n账号\n密码\n验证码\n登录\n还没有账号？ 立即注册\n使用本系统即表示您已阅读并同意 用户使用声明\n下载一体机客户端\nTeacher Paging System-client · latest",
+    "navigationErrors": [],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "networkErrors": [],
+    "networkObservations": [],
+    "pendingRequests": [],
+    "consoleWarnings": [],
+    "reviewNotes": []
+  },
+  "screenshot": "test-results/startup-zkvVfQ/startup.png"
+}

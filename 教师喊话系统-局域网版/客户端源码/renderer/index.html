@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Teacher Broadcast System · 教室一体机</title>
+<style>
+  /* 设计定调：工业实用面板 —— 暖近黑顶栏 + 发丝分隔 + 琥珀强调，
+     三标签切换替代纵向堆叠，作业区独立全屏按钮为记忆点。 */
+  :root {
+    --ink: #0e0d0c;
+    --ink-2: #171614;
+    --surface: #ffffff;
+    --surface-2: #f5f1ea;
+    --line: rgba(14,13,12,.12);
+    --text: #1b1917;
+    --muted: #6b645c;
+    --accent: #ff6b2c;
+    --accent-deep: #e0551a;
+    --ok: #1f9d55;
+    --danger: #c0392b;
+    --mono: "Consolas", "SFMono-Regular", "JetBrains Mono", monospace;
+    --display: "Bahnschrift SemiCondensed", "DIN Alternate", "Microsoft YaHei", sans-serif;
+    --body: "Microsoft YaHei", "PingFang SC", sans-serif;
+    --ease: cubic-bezier(.16,1,.3,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: var(--body); background: #f1f5f9; color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* 顶部固定 */
+  header { flex: 0 0 auto; background: var(--ink); color: #f5f1ea; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  /* TBS 品牌角标：橙底墨字 + 右下切角（广播票券感），任何底色上都能认出 */
+  .tbs-mark {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 34px; height: 34px; padding-bottom: 1px;
+    font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate", "Arial Narrow", sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: .03em; line-height: 1; color: #1a1208;
+    background: linear-gradient(160deg, #ff8a4d 0%, #ff6b2c 46%, #e2521a 100%);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+    filter: drop-shadow(0 3px 8px rgba(226, 82, 26, .32));
+  }
+  header h1 { font-family: var(--display); font-size: 17px; display: flex; align-items: center; gap: 11px; letter-spacing: .02em; }
+  .brand-text { display: flex; flex-direction: column; gap: 2px; line-height: 1.05; }
+  .brand-cn { font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: .02em; color: #f5f1ea; }
+  .brand-en { font-family: var(--mono); font-size: 9.5px; font-weight: 500; letter-spacing: .15em; text-transform: uppercase; color: #bda892; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 10px currentColor; margin-left: 2px; }
+  .dot.on { background: #22c55e; }
+  .actions button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); color: #e8e2d9; border-radius: 6px; padding: 7px 12px; font-size: 12px; cursor: pointer; margin-left: 7px; transition: background .16s var(--ease), border-color .16s var(--ease); }
+  .actions button:hover { background: rgba(255,107,44,.2); border-color: var(--accent); }
+  .actions button.hl { background: var(--accent); border-color: var(--accent); color: #1a1208; font-weight: 700; }
+
+  /* 信息条 */
+  .info { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 22px 0; }
+  .box { background: #fff; border: 1px solid #e2e8f0; border-radius: 9px; padding: 10px 14px; }
+  .box .k { color: var(--muted); font-size: 11px; margin-bottom: 4px; letter-spacing: .06em; }
+  .box .v { font-size: 14px; font-weight: 600; word-break: break-all; }
+
+  /* 标签栏 */
+  .tabs { flex: 0 0 auto; display: flex; gap: 4px; padding: 14px 22px 0; border-bottom: 1px solid #e2e8f0; }
+  .tab { position: relative; appearance: none; border: 0; background: transparent; color: var(--muted); font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: .02em; padding: 10px 18px 12px; cursor: pointer; transition: color .16s var(--ease); display: flex; align-items: center; gap: 7px; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent-deep); }
+  .tab::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: center; transition: transform .24s var(--ease); }
+  .tab.active::after { transform: scaleX(1); }
+  .tab .cnt { font-family: var(--mono); font-size: 10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #eef2f7; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+  .tab.active .cnt { background: var(--accent); color: #1a1208; }
+
+  /* 可滚动主区域 */
+  .scroll-area { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+  .scroll-area::-webkit-scrollbar { width: 10px; }
+  .scroll-area::-webkit-scrollbar-track { background: #e2e8f0; }
+  .scroll-area::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 6px; }
+  .scroll-area::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: panelIn .32s var(--ease); }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .section-head { padding: 14px 22px 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .section-head b { color: #334155; font-size: 13px; font-weight: 600; }
+  .head-actions button { border: 1px solid #fecaca; background: #fff; color: #b91c1c; border-radius: 6px; padding: 5px 10px; font-size: 11px; cursor: pointer; }
+  .head-actions button:hover { background: #fef2f2; }
+  .list { padding: 0 22px 8px; }
+  .item { background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #0ea5e9; border-radius: 8px; padding: 11px 14px; margin-bottom: 9px; }
+  .item.urgent { border-left-color: #f59e0b; }
+  .item.critical { border-left-color: #ef4444; }
+  .item .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); gap: 10px; }
+  .item .meta .right { display: flex; align-items: center; gap: 8px; }
+  .item .content { font-size: 14px; line-height: 1.6; white-space: pre-wrap; margin-top: 6px; }
+  .del { border: 0; background: none; color: #94a3b8; cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 5px; flex-shrink: 0; }
+  .del:hover { background: #fef2f2; color: #b91c1c; }
+  .empty { color: #94a3b8; font-size: 13px; text-align: center; padding: 36px 0; }
+
+  /* 文件面板 */
+  .filebar { margin: 8px 22px 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 9px; padding: 12px 16px; }
+  .filehead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .filehead b { font-size: 13px; }
+  .filehead button, .hw-head button { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 6px; padding: 6px 11px; font-size: 12px; cursor: pointer; margin-left: 6px; transition: background .16s var(--ease), border-color .16s var(--ease); }
+  .filehead button:hover, .hw-head button:hover { background: #eef2f7; }
+  .hw-head button.play { background: var(--accent); border-color: var(--accent); color: #1a1208; font-weight: 700; }
+  .hw-head button.play:hover { background: var(--accent-deep); color: #fff; }
+  .filehead button.danger { color: #b91c1c; border-color: #fecaca; }
+  .filehead button.danger:hover { background: #fef2f2; }
+  .dirline { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .dirline code { font-family: var(--mono); color: var(--text); word-break: break-all; }
+  .flist { margin-top: 6px; }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eef2f7; font-size: 12px; }
+  .fmain { flex: 1; min-width: 0; }
+  .fname { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fmeta { color: #94a3b8; font-size: 11px; margin-top: 2px; }
+  .fops { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .fops button { border: 0; background: none; color: #0369a1; cursor: pointer; font-size: 12px; padding: 4px 6px; }
+  .fops button:hover { text-decoration: underline; }
+  .fops button.del { color: #94a3b8; }
+  .fops button.del:hover { color: #b91c1c; text-decoration: none; }
+  .chip { font-size: 10px; padding: 2px 7px; border-radius: 10px; background: #dcfce7; color: #166534; flex-shrink: 0; }
+  .chip.err { background: #fee2e2; color: #991b1b; }
+  .fempty { font-size: 12px; color: #94a3b8; padding: 8px 0; }
+
+  /* 作业面板 */
+  .hwbar { margin: 8px 22px 0; background: linear-gradient(180deg, #fff, #fffaf6); border: 1px solid #f3d9c8; border-radius: 9px; padding: 12px 16px; }
+  .hw-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .hw-head .htitle { display: flex; align-items: baseline; gap: 9px; }
+  .hw-head .htitle b { font-family: var(--display); font-size: 15px; }
+  .hw-head .htitle small { color: var(--muted); font-size: 11px; font-family: var(--mono); }
+  .hw-head .dur { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .hw-head .dur input { width: 50px; border: 1px solid #cbd5e1; border-radius: 5px; padding: 4px 6px; font-family: var(--mono); font-size: 12px; }
+  .hw-list { margin-top: 6px; }
+  .hw-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 13px 15px; margin-bottom: 9px; position: relative; overflow: hidden; }
+  .hw-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--subj, #ff6b2c); }
+  .hw-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hw-subj { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 3px; color: #1b1917; letter-spacing: .04em; }
+  .hw-teacher { font-size: 12px; color: #334155; font-weight: 600; }
+  .hw-recv { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .hw-content { font-size: 15px; line-height: 1.7; white-space: pre-wrap; margin-top: 9px; color: #1b1917; }
+  .hw-setup { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .hw-setup label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); cursor: pointer; }
+  .hw-setup input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--accent); }
+
+  .pager { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0 4px; font-size: 12px; color: var(--muted); }
+  .pager button { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  .pager button:hover:not(:disabled) { background: #eef2f7; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .pager .pnum { min-width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+
+  @media (prefers-reduced-motion: reduce) { .panel.active { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="tbs-mark" aria-hidden="true">TBS</span><span class="brand-text"><span class="brand-cn">教师喊话系统 · 教室一体机</span><span class="brand-en">Teacher Broadcast System</span></span><span id="dot" class="dot" title="连接状态"></span></h1>
+  <div class="actions">
+    <button id="reading-toggle">开启读书声</button>
+    <button id="tt-toggle">隐藏课表栏</button>
+    <button id="tt-pass">恢复穿透</button>
+    <button id="rebind">重新绑定</button>
+    <button id="unbind">解绑设备</button>
+  </div>
+</header>
+
+<div class="info">
+  <div class="box"><div class="k">绑定教室</div><div class="v" id="room">—</div></div>
+  <div class="box"><div class="k">服务端地址</div><div class="v" id="server">—</div></div>
+</div>
+
+<div class="tabs" role="tablist" aria-label="信息面板">
+  <button class="tab active" data-tab="msg" role="tab" aria-selected="true">最近消息 <span class="cnt" id="msg-cnt">0</span></button>
+  <button class="tab" data-tab="file" role="tab" aria-selected="false">文件接收 <span class="cnt" id="file-cnt">0</span></button>
+  <button class="tab" data-tab="hw" role="tab" aria-selected="false">今日作业 <span class="cnt" id="hw-cnt">0</span></button>
+</div>
+
+<div class="scroll-area">
+  <!-- 最近消息 -->
+  <section class="panel active" id="panel-msg" role="tabpanel">
+    <div class="section-head">
+      <b>最近消息</b>
+      <div class="head-actions"><button id="rclear">清空记录</button></div>
+    </div>
+    <div class="list" id="list"><div class="empty">暂无消息，等待教师端发送喊话…</div></div>
+    <div class="pager" id="rpager"></div>
+  </section>
+
+  <!-- 文件接收 -->
+  <section class="panel" id="panel-file" role="tabpanel">
+    <div class="filebar">
+      <div class="filehead">
+        <b>文件接收</b>
+        <div>
+          <button id="fdir">设置目录</button>
+          <button id="fopen">打开目录</button>
+          <button id="fclear" class="danger">清空记录</button>
+        </div>
+      </div>
+      <div class="dirline"><span>存放位置</span><code id="fpath">—</code></div>
+      <div class="flist" id="flist"><div class="fempty">暂无接收文件</div></div>
+      <div class="pager" id="fpager"></div>
+    </div>
+  </section>
+
+  <!-- 今日作业 -->
+  <section class="panel" id="panel-hw" role="tabpanel">
+    <div class="hwbar">
+      <div class="hw-head">
+        <div class="htitle"><b>今日作业</b><small id="hw-date">—</small></div>
+        <div>
+          <span class="dur">每页 <input type="number" id="hw-dur" min="3" max="120" value="15" aria-label="每页停留秒数" /> 秒</span>
+          <button id="hw-play" class="play">⛶ 全屏播放</button>
+        </div>
+      </div>
+      <div class="hw-setup">
+        <label><input type="checkbox" id="hw-loop" checked /> 循环播放</label>
+        <span style="font-size:11px;color:#94a3b8">全屏后每页显示一条作业，自动翻页 · ← → 手动切换 · Esc 退出</span>
+      </div>
+      <div class="hw-list" id="hwlist"><div class="empty">今日暂无作业</div></div>
+      <div class="pager" id="hwpager"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const PAGE_SIZE = 8;
+  let state = null;
+  let filePage = 1;
+  let msgPage = 1;
+  let hwPage = 1;
+  let activeTab = 'msg';
+  const SUBJ_COLORS = ['#ff6b2c','#38bdf8','#a78bfa','#34d399','#fbbf24','#f472b6','#60a5fa','#fb7185'];
+
+  function render(s) {
+    state = s;
+    $('room').textContent = s.classroomName || '未绑定';
+    $('server').textContent = s.serverUrl || '—';
+    $('dot').className = 'dot' + (s.connected ? ' on' : '');
+    $('tt-toggle').textContent = s.timetableVisible === false ? '显示课表栏' : '隐藏课表栏';
+    $('tt-pass').textContent = s.timetablePassthrough === false ? '恢复穿透' : '关闭穿透';
+    var rd = s.reading || {};
+    var readingLabel = rd.enabled ? ('关闭读书声 · ' + (rd.state || 'IDLE')) : '开启读书声';
+    if (rd.autoActive) readingLabel = '读书时段 · 自动采集中';
+    else if (rd.currentWindow) readingLabel = '读书时段 ' + (rd.currentWindow.start || '') + '-' + (rd.currentWindow.end || '');
+    $('reading-toggle').textContent = readingLabel;
+    $('fpath').textContent = s.fileDir || '—';
+    $('hw-date').textContent = s.todayDate || '';
+    if (typeof s.slideshowDuration === 'number') $('hw-dur').value = s.slideshowDuration;
+    if (typeof s.slideshowLoop === 'boolean') $('hw-loop').checked = s.slideshowLoop;
+    $('msg-cnt').textContent = (s.recent || []).length;
+    $('file-cnt').textContent = (s.receivedFiles || []).length;
+    $('hw-cnt').textContent = (s.homework || []).length;
+    renderFiles();
+    renderMessages();
+    renderHomework();
+  }
+
+  function drawPager(pagerId, total, page, kind) {
+    const el = $(pagerId);
+    if (!total) { el.innerHTML = ''; return; }
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    el.innerHTML =
+      '<button data-prev' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+      '<span class="pnum">' + page + ' / ' + pages + ' · 共 ' + total + ' 条</span>' +
+      '<button data-next' + (page >= pages ? ' disabled' : '') + '>下一页</button>';
+    el.querySelector('[data-prev]').onclick = () => setPage(kind, page - 1);
+    el.querySelector('[data-next]').onclick = () => setPage(kind, page + 1);
+  }
+  function setPage(kind, n) {
+    if (n < 1) return;
+    if (kind === 'file') { filePage = n; renderFiles(); }
+    else if (kind === 'hw') { hwPage = n; renderHomework(); }
+    else { msgPage = n; renderMessages(); }
+  }
+
+  function renderFiles() {
+    const files = (state && state.receivedFiles) || [];
+    const flist = $('flist');
+    const pages = Math.max(1, Math.ceil(files.length / PAGE_SIZE));
+    if (filePage > pages) filePage = pages;
+    if (filePage < 1) filePage = 1;
+    if (!files.length) {
+      flist.innerHTML = '<div class="fempty">暂无接收文件</div>';
+      $('fpager').innerHTML = '';
+      return;
+    }
+    const slice = files.slice((filePage - 1) * PAGE_SIZE, filePage * PAGE_SIZE);
+    flist.innerHTML = slice.map(f => `
+      <div class="frow">
+        <span class="chip ${f.state === 'error' ? 'err' : ''}">${f.state === 'error' ? '失败' : '已保存'}</span>
+        <div class="fmain">
+          <div class="fname" title="${escapeHtml(f.message || f.path || f.name)}">${escapeHtml(f.name)}</div>
+          <div class="fmeta">来自 ${escapeHtml(f.from || '未知老师')} · ${formatTime(f.at)} · ${formatBytes(f.size)}</div>
+        </div>
+        <div class="fops">
+          ${f.state === 'error'
+            ? '<button data-retry="' + escapeHtml(f.id) + '">重试</button>'
+            : '<button data-open="' + escapeHtml(f.path) + '">打开</button>'}
+          <button class="del" data-delfile="${escapeHtml(f.id)}" title="删除本机记录">删除</button>
+        </div>
+      </div>`).join('');
+    flist.querySelectorAll('[data-open]').forEach(btn => {
+      btn.onclick = async () => { const r = await window.clientApi.openReceivedFile(btn.dataset.open); if (!r.ok) alert(r.message || '无法打开文件'); };
+    });
+    flist.querySelectorAll('[data-retry]').forEach(btn => {
+      btn.onclick = async () => { const r = await window.clientApi.retryFile(btn.dataset.retry); if (!r.ok) alert(r.message || '重试失败'); };
+    });
+    flist.querySelectorAll('[data-delfile]').forEach(btn => {
+      btn.onclick = async () => { if (!confirm('删除这条接收记录？（仅删除本机记录，不影响后台数据，也不删除已保存的文件）')) return; await window.clientApi.deleteReceivedFile(btn.dataset.delfile); };
+    });
+    drawPager('fpager', files.length, filePage, 'file');
+  }
+
+  function renderMessages() {
+    const msgs = (state && state.recent) || [];
+    const list = $('list');
+    const pages = Math.max(1, Math.ceil(msgs.length / PAGE_SIZE));
+    if (msgPage > pages) msgPage = pages;
+    if (msgPage < 1) msgPage = 1;
+    if (!msgs.length) {
+      list.innerHTML = '<div class="empty">暂无消息，等待教师端发送喊话…</div>';
+      $('rpager').innerHTML = '';
+      return;
+    }
+    const slice = msgs.slice((msgPage - 1) * PAGE_SIZE, msgPage * PAGE_SIZE);
+    list.innerHTML = slice.map(m => `
+      <div class="item ${m.priority === 'urgent' ? 'urgent' : m.priority === 'critical' ? 'critical' : ''}">
+        <div class="meta">
+          <span>${escapeHtml(m.sender)} · ${formatTime(m.time)}</span>
+          <span class="right">${priority(m.priority)}<button class="del" data-delmsg="${escapeHtml(m.id)}" title="删除这条本地记录">删除</button></span>
+        </div>
+        <div class="content">${escapeHtml(m.content)}</div>
+      </div>`).join('');
+    list.querySelectorAll('[data-delmsg]').forEach(btn => {
+      btn.onclick = async () => { if (!confirm('删除这条消息记录？（仅删除本机显示，不影响后台数据）')) return; await window.clientApi.deleteRecent(btn.dataset.delmsg); };
+    });
+    drawPager('rpager', msgs.length, msgPage, 'msg');
+  }
+
+  function renderHomework() {
+    const list = (state && state.homework) || [];
+    const el = $('hwlist');
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (hwPage > pages) hwPage = pages;
+    if (hwPage < 1) hwPage = 1;
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">今日暂无作业<br><span style="font-size:12px">教师发布后会自动显示在这里</span></div>';
+      $('hwpager').innerHTML = '';
+      $('hw-play').disabled = true;
+      $('hw-play').style.opacity = '.45';
+      return;
+    }
+    $('hw-play').disabled = false;
+    $('hw-play').style.opacity = '1';
+    const slice = list.slice((hwPage - 1) * PAGE_SIZE, hwPage * PAGE_SIZE);
+    el.innerHTML = slice.map(h => {
+      const color = SUBJ_COLORS[Math.abs(hashStr(h.subject || '')) % SUBJ_COLORS.length];
+      return `<div class="hw-card" style="--subj:${color}">
+        <div class="hw-tags">
+          <span class="hw-subj" style="background:${color}">${escapeHtml(h.subject || '未分类')}</span>
+          <span class="hw-teacher">${escapeHtml(h.teacherName || '未知老师')}</span>
+          <span class="hw-recv">接收 ${escapeHtml(h.receiveDate || '')} · ${escapeHtml(formatTime(h.createdAt))}</span>
+        </div>
+        <div class="hw-content">${escapeHtml(h.content)}</div>
+      </div>`;
+    }).join('');
+    drawPager('hwpager', list.length, hwPage, 'hw');
+  }
+
+  function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function priority(p) { return p === 'critical' ? '特急' : p === 'urgent' ? '紧急' : '普通'; }
+  function formatTime(t) { const d = new Date(t); return isNaN(d.getTime()) ? '' : d.toLocaleString('zh-CN', { hour12: false }); }
+  function formatBytes(n) { n = Number(n) || 0; if (n < 1024) return n + ' B'; if (n < 1048576) return (n/1024).toFixed(1) + ' KB'; return (n/1048576).toFixed(1) + ' MB'; }
+  function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; } return h; }
+
+  // 标签切换
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.onclick = () => {
+      activeTab = tab.dataset.tab;
+      document.querySelectorAll('.tab').forEach(t => { t.classList.toggle('active', t === tab); t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + activeTab));
+    };
+  });
+
+  window.clientApi.getState().then(render);
+  window.clientApi.onState(render);
+  $('reading-toggle').onclick = async () => {
+    try { await window.clientApi.toggleReading(); render(await window.clientApi.getState()); }
+    catch (e) { alert('读书声开关失败：' + (e.message || e)); }
+  };
+  $('tt-toggle').onclick = () => window.clientApi.toggleTimetable();
+  $('tt-pass').onclick = () => window.clientApi.toggleTimetablePassthrough();
+  $('rebind').onclick = () => {
+    if (!confirm('将打开「重新绑定」界面，现有绑定不会被清除。\n但如果在其中填写了错误的服务端地址或设备令牌，客户端可能收不到消息。\n\n确定继续吗？')) return;
+    window.clientApi.rebind();
+  };
+  $('unbind').onclick = () => {
+    if (!confirm('注意：解绑会清除本机保存的服务端地址与设备令牌，客户端将回到首次绑定界面，必须重新填写地址和令牌才能恢复接收消息。\n\n确定要解绑吗？')) return;
+    window.clientApi.unbind();
+  };
+  $('fdir').onclick = async () => { const r = await window.clientApi.pickFileDir(); if (r.canceled) return; if (!r.ok) { alert(r.message || '目录设置失败'); return; } render(await window.clientApi.getState()); };
+  $('fopen').onclick = async () => { const r = await window.clientApi.openFileDir(); if (!r.ok) alert(r.message || '无法打开目录'); };
+  $('fclear').onclick = async () => { if (!confirm('清空所有本机接收记录？（不影响后台数据，也不删除已保存的文件）')) return; await window.clientApi.clearFileHistory(); filePage = 1; };
+  $('rclear').onclick = async () => { if (!confirm('清空所有本机消息记录？（不影响后台数据）')) return; await window.clientApi.clearRecent(); msgPage = 1; };
+
+  // 作业：全屏播放 + 每页时长 + 循环设置
+  $('hw-play').onclick = () => window.clientApi.openSlideshow();
+  $('hw-loop').onchange = async e => { await window.clientApi.setSlideshowLoop(e.target.checked); };
+  $('hw-dur').onchange = async () => { await window.clientApi.setSlideshowDuration($('hw-dur').value); };
+</script>
+</body>
+</html>

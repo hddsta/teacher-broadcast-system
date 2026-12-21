@@ -1,0 +1,313 @@
+/* stylelint-disable */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --radius: 0.25rem;
+
+    /* 主背景 & 前景 */
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+
+    /* 卡片 */
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    /* 弹出层 */
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* 主色 - 理性蓝 #2563EB */
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+
+    /* 次色 */
+    --secondary: 214 32% 91%;
+    --secondary-foreground: 222 47% 11%;
+
+    /* 静音色 */
+    --muted: 214 32% 95%;
+    --muted-foreground: 215 16% 40%;
+
+    /* 强调色 */
+    --accent: 214 32% 93%;
+    --accent-foreground: 222 47% 11%;
+
+    /* 破坏性/危险 - 警示红 #DC2626 */
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* 边框、输入框、聚焦环 */
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
+    --ring: 221 83% 53%;
+
+    /* 状态色 */
+    --success: 142 71% 35%;
+    --warning: 37 92% 50%;
+    --info: 199 89% 48%;
+
+    /* 图表色 */
+    --chart-1: 221 83% 53%;
+    --chart-2: 142 71% 35%;
+    --chart-3: 37 92% 50%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 0 72% 51%;
+
+    /* 侧边栏 - 深灰 */
+    --sidebar-background: 222 47% 11%;
+    --sidebar-foreground: 213 31% 80%;
+    --sidebar-primary: 221 83% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 40% 18%;
+    --sidebar-accent-foreground: 213 31% 90%;
+    --sidebar-border: 222 40% 16%;
+    --sidebar-ring: 221 83% 53%;
+
+    /* 渐变 */
+    --gradient-primary: linear-gradient(135deg, hsl(221 83% 53%), hsl(199 89% 48%));
+    --gradient-card: linear-gradient(135deg, hsl(0 0% 100%), hsl(214 32% 97%));
+    --gradient-background: linear-gradient(180deg, hsl(210 20% 98%), hsl(214 32% 96%));
+
+    /* 阴影 */
+    --shadow-card: 0 1px 3px 0 rgba(0,0,0,0.08), 0 1px 2px -1px rgba(0,0,0,0.06);
+    --shadow-hover: 0 4px 12px 0 rgba(37,99,235,0.12);
+
+    /* 教育配色 */
+    --education-blue: 221 83% 53%;
+    --education-green: 142 71% 35%;
+  }
+
+  .dark {
+    --background: 222 47% 7%;
+    --foreground: 213 31% 91%;
+
+    --card: 222 47% 10%;
+    --card-foreground: 213 31% 91%;
+
+    --popover: 222 47% 10%;
+    --popover-foreground: 213 31% 91%;
+
+    --primary: 221 83% 60%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 222 40% 18%;
+    --secondary-foreground: 213 31% 91%;
+
+    --muted: 222 40% 16%;
+    --muted-foreground: 215 20% 55%;
+
+    --accent: 222 40% 16%;
+    --accent-foreground: 213 31% 91%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 222 40% 18%;
+    --input: 222 40% 18%;
+    --ring: 221 83% 60%;
+
+    --success: 142 71% 45%;
+    --warning: 37 92% 55%;
+    --info: 199 89% 55%;
+
+    --chart-1: 221 83% 60%;
+    --chart-2: 142 71% 45%;
+    --chart-3: 37 92% 55%;
+    --chart-4: 280 65% 65%;
+    --chart-5: 0 72% 55%;
+
+    --sidebar-background: 222 47% 6%;
+    --sidebar-foreground: 213 31% 75%;
+    --sidebar-primary: 221 83% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 40% 12%;
+    --sidebar-accent-foreground: 213 31% 85%;
+    --sidebar-border: 222 40% 10%;
+    --sidebar-ring: 221 83% 60%;
+
+    --gradient-primary: linear-gradient(135deg, hsl(221 83% 60%), hsl(199 89% 55%));
+    --gradient-card: linear-gradient(135deg, hsl(222 47% 10%), hsl(222 40% 12%));
+    --gradient-background: linear-gradient(180deg, hsl(222 47% 7%), hsl(222 47% 9%));
+
+    --shadow-card: 0 1px 3px 0 rgba(0,0,0,0.3), 0 1px 2px -1px rgba(0,0,0,0.2);
+    --shadow-hover: 0 4px 12px 0 rgba(37,99,235,0.2);
+
+    --education-blue: 221 83% 60%;
+    --education-green: 142 71% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 3px;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-balance;
+  }
+
+  p {
+    @apply text-pretty;
+  }
+}
+
+/* 特急消息闪烁动画 */
+@keyframes urgent-flash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.urgent-flash {
+  animation: urgent-flash 1s ease-in-out infinite;
+}
+
+/* 一体机客户端：右下角通知滑入 */
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(100%); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* 一体机客户端：顶部横幅从上往下滑入 */
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slide-down 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* 通知进度条收缩 */
+@keyframes shrink-bar {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
+.animate-shrink-bar {
+  animation: shrink-bar 12s linear forwards;
+}
+
+/* 特急全屏红黑闪烁 */
+@keyframes critical-flash {
+  0%, 100% { background-color: #1a0000; }
+  50%       { background-color: #5c0000; }
+}
+
+.animate-critical-flash {
+  animation: critical-flash 0.8s ease-in-out infinite;
+}
+
+/* 消息弹入动画 */
+@keyframes message-pop {
+  from { opacity: 0; transform: translateY(-20px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.message-pop {
+  animation: message-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 状态指示点 */
+.status-dot-online {
+  @apply inline-block w-2 h-2 rounded-full bg-[hsl(var(--success))];
+}
+
+.status-dot-offline {
+  @apply inline-block w-2 h-2 rounded-full bg-muted-foreground;
+}
+
+/* 渐变文字 */
+.gradient-text {
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ===== TBS 顶栏统一层 =====
+ * 定调：Industrial / utilitarian，与 IndustrialShell 的 --ip-* 同色系。
+ * 问题：顶栏原先套用浅色主题的 bg-card(#fff)，与深蓝侧栏、暖黑主区三套色系割裂。
+ * 处理：暖黑底 + 右上角极淡琥珀氛围 + 发丝边框 + 一级阴影，
+ *       右上角控件统一为「32px 高 / 6px 圆角 / 发丝边框 / 12px 内距」的深色玻璃胶囊。
+ * 约束：只覆盖颜色、边框、圆角、阴影、间距，不改 h-14 / px-4 / gap-3 / flex 结构与响应式断点。
+ */
+:root{
+  --tbs-bar-bg:#12141a;
+  --tbs-bar-surface:#1a1d25;
+  --tbs-bar-text:#f3efe8;
+  --tbs-bar-muted:#9aa1ae;
+  --tbs-bar-line:rgba(243,239,232,.12);
+  --tbs-bar-accent:#ff6b2c;
+  --tbs-bar-ok:#86d3a2;
+  --tbs-bar-radius:6px;
+  --tbs-bar-shadow:0 2px 12px rgba(0,0,0,.28);
+  --tbs-bar-ease:cubic-bezier(.16,1,.3,1);
+}
+header.tbs-topbar{
+  background:
+    radial-gradient(36rem 10rem at 92% -70%,rgba(255,107,44,.10),transparent 72%),
+    var(--tbs-bar-bg);
+  border-bottom:1px solid var(--tbs-bar-line);
+  box-shadow:var(--tbs-bar-shadow);
+  color:var(--tbs-bar-text);
+}
+header.tbs-topbar h1,
+header.tbs-topbar .tbs-bar-title{color:var(--tbs-bar-text);letter-spacing:.02em}
+header.tbs-topbar .tbs-icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;padding:0;
+  background:var(--tbs-bar-surface);
+  border:1px solid var(--tbs-bar-line);
+  border-radius:var(--tbs-bar-radius);
+  color:var(--tbs-bar-muted);
+  transition:color 160ms var(--tbs-bar-ease),border-color 160ms var(--tbs-bar-ease),background 160ms var(--tbs-bar-ease);
+}
+header.tbs-topbar .tbs-icon-btn:hover{
+  background:rgba(255,107,44,.08);border-color:rgba(255,107,44,.45);color:var(--tbs-bar-accent)
+}
+header.tbs-topbar .tbs-icon-btn svg{color:inherit}
+header.tbs-topbar .tbs-status,
+header.tbs-topbar .tbs-status:hover{
+  display:inline-flex;align-items:center;gap:0;
+  height:32px;padding:0 12px;
+  background:rgba(134,211,162,.08);
+  border:1px solid rgba(134,211,162,.32);
+  border-radius:var(--tbs-bar-radius);
+  color:var(--tbs-bar-text);
+  font-family:Consolas,"SFMono-Regular","Courier New",monospace;
+  font-size:11px;letter-spacing:.08em;
+}
+header.tbs-topbar .tbs-ghost{color:var(--tbs-bar-muted);border-radius:var(--tbs-bar-radius)}
+header.tbs-topbar .tbs-ghost:hover{background:rgba(243,239,232,.06);color:var(--tbs-bar-text)}
+header.tbs-topbar .tbs-bar-link{color:var(--tbs-bar-muted)}
+header.tbs-topbar .tbs-bar-link:hover{color:var(--tbs-bar-text)}
+header.tbs-topbar .tbs-bar-mark{background:var(--tbs-bar-accent)}
+header.tbs-topbar .tbs-bar-mark svg{color:#1a1208}
+/* 可见焦点环：outline 不占布局空间 */
+header.tbs-topbar a:focus-visible,
+header.tbs-topbar button:focus-visible{outline:2px solid var(--tbs-bar-accent);outline-offset:2px}

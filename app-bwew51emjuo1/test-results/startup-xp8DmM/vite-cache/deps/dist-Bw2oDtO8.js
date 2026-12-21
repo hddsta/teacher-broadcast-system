@@ -1,0 +1,22 @@
+import { r as __toESM } from "./rolldown-runtime-SbdDWaPq.js";
+import { t as require_react } from "./react-CKx91yRf.js";
+import { t as require_jsx_runtime } from "./jsx-runtime-C-GGUSfq.js";
+// ../.miaoda-overlay/shadcn/node_modules/.pnpm/@radix-ui+react-direction@1.2.0_@types+react@19.3.3_react@18.3.1/node_modules/@radix-ui/react-direction/dist/index.mjs
+var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+require_jsx_runtime();
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", {
+	value,
+	configurable: true
+});
+var Direction = {
+	LTR: "ltr",
+	RTL: "rtl"
+};
+var DirectionContext = import_react.createContext(void 0);
+function useDirection(localDir) {
+	const globalDir = import_react.useContext(DirectionContext);
+	return localDir || globalDir || Direction.LTR;
+}
+__name(useDirection, "useDirection");
+export { useDirection as t };

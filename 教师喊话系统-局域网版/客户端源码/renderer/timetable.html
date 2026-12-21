@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>课表悬浮栏</title>
+<style>
+  :root {
+    --rail-bg: rgba(11,13,17,.74);
+    --rail-line: rgba(243,239,232,.10);
+    --rail-text: #ded8cd;
+    --rail-muted: #7d8490;
+    --rail-accent: #ff6b2c;
+    --rail-font: "Bahnschrift SemiCondensed", "DIN Alternate", "Microsoft YaHei", sans-serif;
+    /* 时段底色：上午冷青、下午琥珀、晚上紫罗兰，三者色相明显区分 */
+    --period-morning: linear-gradient(90deg, rgba(56,189,248,.22), rgba(56,189,248,.03));
+    --period-afternoon: linear-gradient(90deg, rgba(251,146,60,.22), rgba(251,146,60,.03));
+    --period-evening: linear-gradient(90deg, rgba(167,139,250,.24), rgba(167,139,250,.04));
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; width: 100%; }
+  body {
+    background: transparent;
+    overflow: hidden;
+    font-family: var(--rail-font);
+    color: var(--rail-text);
+    -webkit-app-region: no-drag;
+  }
+  .rail {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--rail-bg);
+    backdrop-filter: blur(10px) saturate(130%);
+    -webkit-backdrop-filter: blur(10px) saturate(130%);
+    border-right: 1px solid rgba(255,107,44,.26);
+    box-shadow: -10px 0 30px rgba(0,0,0,.36);
+  }
+  .cap {
+    height: 46px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--rail-line);
+    background: rgba(255,107,44,.10);
+    color: var(--rail-accent);
+    font-family: var(--rail-font);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    cursor: pointer;
+  }
+  .cap:hover { background: rgba(255,107,44,.22); }
+  .cap:focus-visible { outline: 2px solid var(--rail-accent); outline-offset: -3px; }
+  .slots { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .slot {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-bottom: 1px solid var(--rail-line);
+    background: var(--period-bg, transparent);
+    transition: background 220ms ease, opacity 220ms ease;
+  }
+  .slot:last-child { border-bottom: 0; }
+  /* 时段归类按课程起始时间，边界：06:00 / 12:00 / 18:00 归后一时段 */
+  .slot.morning { --period-bg: var(--period-morning); }
+  .slot.afternoon { --period-bg: var(--period-afternoon); }
+  .slot.evening { --period-bg: var(--period-evening); }
+  .slot.morning .num { color: rgba(125,211,252,.85); }
+  .slot.afternoon .num { color: rgba(253,186,116,.85); }
+  .slot.evening .num { color: rgba(196,181,253,.85); }
+  .tick {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    transform: translateY(-50%);
+    background: transparent;
+    transition: background 220ms ease, box-shadow 220ms ease;
+  }
+  .chars {
+    font-size: 19px;
+    line-height: 1.06;
+    letter-spacing: .02em;
+    text-align: center;
+    word-break: break-all;
+    color: var(--rail-text);
+    opacity: .78;
+  }
+  .num {
+    font-family: "Consolas", monospace;
+    font-size: 9px;
+    color: var(--rail-muted);
+    letter-spacing: .04em;
+  }
+  .slot.past { opacity: .38; }
+  .slot.active {
+    background: linear-gradient(90deg, rgba(255,107,44,.24), rgba(255,107,44,.03)), var(--period-bg, transparent);
+  }
+  .slot.active .tick {
+    background: var(--rail-accent);
+    box-shadow: 0 0 12px var(--rail-accent);
+  }
+  .slot.active .chars {
+    color: #fff;
+    opacity: 1;
+    font-weight: 700;
+    text-shadow: 0 0 14px rgba(255,107,44,.75);
+  }
+  .slot.active .num { color: var(--rail-accent); }
+  .empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--rail-muted);
+    font-size: 15px;
+    writing-mode: vertical-rl;
+    letter-spacing: .3em;
+    opacity: .6;
+  }
+  .foot {
+    height: 22px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid var(--rail-line);
+    font-family: "Consolas", monospace;
+    font-size: 8px;
+    letter-spacing: .1em;
+    color: var(--rail-muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slot, .tick { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="rail">
+    <button class="cap" id="cap" title="点击隐藏课表（关闭鼠标穿透后可点击）">课</button>
+    <div class="slots" id="slots"></div>
+    <div class="foot" id="foot">—</div>
+  </div>
+<script>
+  const $ = id => document.getElementById(id);
+  let rows = [];
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function dayNumber() {
+    const js = new Date().getDay();
+    return js === 0 ? 7 : js;
+  }
+  function minutes() {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
+  function toMinutes(value) {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(value || ''));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+  }
+  // 统一边界：上午 06:00-12:00、下午 12:00-18:00、晚上 18:00-24:00。
+  // 用 [start, end) 左闭右开，保证 12:00 / 18:00 这类边界只归入后一时段；
+  // 跨时段课程按起始时间归类；00:00-06:00 视为深夜并入晚上；无有效时间不着色。
+  function periodOf(value) {
+    const m = toMinutes(value);
+    if (m < 0) return '';
+    if (m < 360) return 'evening';
+    if (m < 720) return 'morning';
+    if (m < 1080) return 'afternoon';
+    return 'evening';
+  }
+  function shortName(name) {
+    const chars = Array.from(String(name || '').trim());
+    return chars.length ? chars.slice(0, 2).join('') : '—';
+  }
+
+  function render() {
+    const day = dayNumber();
+    const list = rows
+      .filter(r => Number(r.day_of_week) === day)
+      .sort((a, b) => Number(a.period) - Number(b.period));
+    const now = minutes();
+    const slots = $('slots');
+
+    if (!list.length) {
+      slots.innerHTML = '<div class="empty">今日无课</div>';
+      $('foot').textContent = 'WEEK ' + day;
+      return;
+    }
+
+    slots.innerHTML = list.map(r => {
+      const start = toMinutes(r.start_time);
+      const end = toMinutes(r.end_time);
+      const active = start >= 0 && end >= start && now >= start && now < end;
+      const past = end >= 0 && now >= end;
+      const period = periodOf(r.start_time);
+      const state = active ? ' active' : past ? ' past' : '';
+      const cls = 'slot' + (period ? ' ' + period : '') + state;
+      const glyph = shortName(r.name).split('').map(escapeHtml).join('<br>');
+      return '<div class="' + cls + '" title="' + escapeHtml(r.name || '') + ' ' + escapeHtml(r.start_time || '') + '-' + escapeHtml(r.end_time || '') + '">'
+        + '<span class="tick"></span>'
+        + '<span class="chars">' + glyph + '</span>'
+        + '<span class="num">' + String(r.period).padStart(2, '0') + '</span>'
+        + '</div>';
+    }).join('');
+    $('foot').textContent = 'WEEK ' + day;
+  }
+
+  if (window.clientApi) {
+    window.clientApi.onTimetable(data => { rows = Array.isArray(data) ? data : []; render(); });
+  }
+  $('cap').addEventListener('click', () => {
+    if (window.clientApi) window.clientApi.hideTimetable();
+  });
+  render();
+  setInterval(render, 15000);
+</script>
+</body>
+</html>

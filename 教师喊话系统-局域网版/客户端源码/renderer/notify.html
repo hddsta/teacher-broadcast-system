@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>新消息</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    color: #fff;
+  }
+  body.normal { background: linear-gradient(135deg,#0ea5e9,#0369a1); }
+  body.urgent { background: linear-gradient(135deg,#f59e0b,#b45309); }
+  body.announcement { background: linear-gradient(135deg,#7c3aed,#4c1d95); animation: softFlash 1.4s infinite alternate; }
+  body.critical { background: linear-gradient(135deg,#dc2626,#7f1d1d); }
+  body.critical::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: #ff3b3b;
+    opacity: 0;
+    pointer-events: none;
+    animation: criticalBlink .55s steps(1,end) infinite;
+  }
+  @keyframes softFlash { from { filter: brightness(1); } to { filter: brightness(1.25); } }
+  @keyframes criticalBlink { 0%,49% { opacity: 0; } 50%,100% { opacity: .42; } }
+
+  .top, .content, .progress { position: relative; z-index: 1; }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 40px 8px;
+  }
+  .tag { font-size: clamp(15px, 1.7vw, 26px); opacity: .92; letter-spacing: 2px; font-weight: 500; }
+  .close {
+    background: rgba(255,255,255,.2);
+    border: 2px solid rgba(255,255,255,.65);
+    color: #fff;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    font-size: 30px;
+    cursor: pointer;
+    line-height: 1;
+    flex: none;
+  }
+  .close:hover { background: rgba(255,255,255,.4); }
+
+  .content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 6vw 30px;
+    text-align: center;
+  }
+  .content.inner { align-items: flex-start; text-align: left; }
+  .content h2 {
+    font-size: clamp(18px, 2.2vw, 34px);
+    opacity: .9;
+    margin-bottom: 26px;
+    font-weight: 500;
+  }
+  .content p {
+    font-size: clamp(34px, 5vw, 82px);
+    line-height: 1.45;
+    font-weight: 700;
+    word-break: break-word;
+    text-shadow: 0 3px 18px rgba(0,0,0,.28);
+  }
+  body.normal .content p { font-size: clamp(30px, 4vw, 64px); }
+
+  .progress { display: none; padding: 0 6vw 40px; }
+  body.with-progress .progress { display: block; }
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: clamp(14px, 1.4vw, 22px);
+    opacity: .9;
+    margin-bottom: 10px;
+  }
+  .progress-track {
+    height: 16px;
+    background: rgba(0,0,0,.3);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 100%;
+    background: #fff;
+    transform-origin: left center;
+    animation: shrink linear forwards;
+  }
+  @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+</style>
+</head>
+<body class="normal">
+  <div class="top">
+    <span class="tag" id="tag">新消息</span>
+    <button class="close" id="close" title="关闭">×</button>
+  </div>
+  <div class="content" id="wrap">
+    <div>
+      <h2 id="title"></h2>
+      <p id="text"></p>
+    </div>
+  </div>
+  <div class="progress" id="progress">
+    <div class="progress-head"><span>语音播报中</span><span id="countdown"></span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+<script>
+  const params = new URLSearchParams(location.search);
+  let data = {};
+  try { data = JSON.parse(decodeURIComponent(params.get('data') || '{}')); } catch (_) { data = {}; }
+
+  const kind = data.kind || 'message';
+  const priority = data.priority || 'normal';
+  const mode = data.mode || (kind === 'announcement' ? 'announcement' : priority);
+  const duration = Math.max(1, Number(data.duration) || 20);
+  let finished = false;
+  let speechGeneration = 0;
+
+  document.body.className = mode === 'announcement'
+    ? 'announcement with-progress'
+    : (mode === 'urgent' ? 'urgent with-progress' : mode);
+
+  document.getElementById('tag').textContent = kind === 'announcement'
+    ? '学校公告 · ' + (data.title || '')
+    : (priority === 'critical' ? '特急消息' : priority === 'urgent' ? '紧急消息' : '新消息') + ' · ' + (data.sender || '教师');
+  document.getElementById('title').textContent = kind === 'announcement' ? (data.title || '') : (data.sender || '');
+  document.getElementById('text').textContent = data.content || '';
+  if (kind === 'announcement') document.getElementById('wrap').className = 'content inner';
+
+  // 紧急消息/公告显示倒计时进度条；特急消息只闪烁，不显示进度条也不自动关闭。
+  if (mode === 'urgent' || mode === 'announcement') {
+    const fill = document.getElementById('progressFill');
+    fill.style.animationDuration = duration + 's';
+    let remain = duration;
+    const label = document.getElementById('countdown');
+    label.textContent = remain + ' 秒';
+    setInterval(() => {
+      remain = Math.max(0, remain - 1);
+      label.textContent = remain + ' 秒';
+    }, 1000);
+  }
+
+  function speechFinished() {
+    if (finished) return;
+    finished = true;
+    if (window.clientApi && typeof window.clientApi.speechDone === 'function') {
+      window.clientApi.speechDone();
+    }
+  }
+
+  function speak() {
+    if (!('speechSynthesis' in window) || data.tts === false) {
+      setTimeout(speechFinished, Math.min(3000, duration * 1000));
+      return;
+    }
+    const text = (kind === 'announcement' ? '学校公告。' : (data.sender || '教师') + '老师通知。') + (data.content || '');
+    const gen = ++speechGeneration;
+    const u = new SpeechSynthesisUtterance(text.slice(0, 300));
+    u.lang = 'zh-CN';
+    u.rate = 0.95;
+    u.volume = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const zh = voices.find(v => /zh|cmn|Huihui|Yaoyao/i.test(v.lang + v.name));
+    if (zh) u.voice = zh;
+    u.onend = () => { if (gen === speechGeneration) speechFinished(); };
+    u.onerror = () => { if (gen === speechGeneration) speechFinished(); };
+    window.speechSynthesis.speak(u);
+  }
+
+  speak();
+  let voiceRetried = false;
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => {
+      if (voiceRetried) return;
+      voiceRetried = true;
+      window.speechSynthesis.cancel();
+      speak();
+    };
+  }
+  // 兜底：某些系统没有中文语音或 onend 不触发，到时仍通知主进程关闭（特急会被主进程忽略）。
+  setTimeout(speechFinished, (duration + 3) * 1000);
+
+  document.getElementById('close').onclick = () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (window.clientApi) window.clientApi.closeNotify();
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:;" />
+  <title>教师喊话系统客户端</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+      background: #f0f4f8;
+      color: #1e293b;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶栏 */
+    .header {
+      background: #1e3a5f;
+      color: white;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    }
+    .header-logo {
+      width: 36px; height: 36px;
+      background: rgba(255,255,255,.15);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .header-title { font-size: 18px; font-weight: 600; flex: 1; }
+    .status-badge {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 13px; opacity: .9;
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #4ade80;
+      animation: pulse 2s infinite;
+    }
+    .status-dot.offline    { background: #f87171; animation: none; }
+    .status-dot.unbound    { background: #94a3b8; animation: none; }
+    .status-dot.connecting { background: #fbbf24; animation: pulse 1s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; } 50% { opacity: .4; }
+    }
+    .version-badge {
+      background: rgba(255,255,255,.15);
+      padding: 2px 10px; border-radius: 12px; font-size: 12px;
+    }
+
+    /* 主内容 */
+    .content { flex: 1; display: flex; overflow: hidden; }
+
+    /* 侧边栏 */
+    .sidebar {
+      width: 260px; background: white;
+      border-right: 1px solid #e2e8f0;
+      display: flex; flex-direction: column;
+      overflow-y: auto;
+    }
+    .sidebar-section { padding: 16px; border-bottom: 1px solid #f1f5f9; }
+    .sidebar-section h3 {
+      font-size: 11px; font-weight: 600; color: #94a3b8;
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px;
+    }
+
+    /* 信息项 */
+    .info-item { display: flex; flex-direction: column; gap: 3px; margin-bottom: 12px; }
+    .info-item:last-child { margin-bottom: 0; }
+    .info-label { font-size: 12px; color: #64748b; }
+    .info-value { font-size: 14px; font-weight: 500; color: #1e293b; }
+    .info-value.empty { color: #94a3b8; font-style: italic; }
+
+    /* 绑定面板 */
+    .bind-panel {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 4px;
+    }
+    .bind-panel p { font-size: 12px; color: #3b82f6; margin-bottom: 10px; line-height: 1.5; }
+    .bind-input {
+      width: 100%; padding: 7px 10px;
+      border: 1px solid #93c5fd; border-radius: 7px;
+      font-size: 13px; font-family: inherit;
+      outline: none; margin-bottom: 8px;
+      transition: border-color .15s;
+    }
+    .bind-input:focus { border-color: #2563eb; }
+
+    /* 按钮 */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; font-size: 13px;
+      font-weight: 500; cursor: pointer; border: none; transition: all .15s;
+      font-family: inherit;
+    }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn-danger  { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-outline { background: white; color: #374151; border: 1px solid #d1d5db; }
+    .btn-outline:hover { background: #f9fafb; }
+    .btn-sm    { padding: 5px 10px; font-size: 12px; }
+    .btn-block { width: 100%; justify-content: center; margin-top: 8px; }
+
+    /* 消息列表区 */
+    .main-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .panel-header {
+      padding: 16px 20px; background: white;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-header h2 { font-size: 15px; font-weight: 600; }
+    .msg-list { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* 未绑定提示 */
+    .unbound-tip {
+      flex: 1; display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: #94a3b8; text-align: center; padding: 32px;
+    }
+    .unbound-tip.show { display: flex; }
+    .unbound-tip .icon { font-size: 52px; margin-bottom: 16px; }
+    .unbound-tip h3 { font-size: 16px; font-weight: 600; color: #475569; margin-bottom: 8px; }
+    .unbound-tip p { font-size: 13px; line-height: 1.6; max-width: 260px; }
+
+    /* 已绑定空列表 */
+    .msg-empty {
+      flex: 1; display: none; flex-direction: column;
+      align-items: center; justify-content: center; color: #94a3b8;
+    }
+    .msg-empty .icon { font-size: 48px; margin-bottom: 12px; }
+    .msg-empty p { font-size: 14px; }
+
+    /* 消息卡片 */
+    .msg-card {
+      background: white; border-radius: 12px; padding: 14px 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      border-left: 4px solid #e2e8f0;
+      transition: transform .1s;
+    }
+    .msg-card:hover { transform: translateX(2px); }
+    .msg-card.priority-urgent   { border-left-color: #f59e0b; }
+    .msg-card.priority-critical { border-left-color: #ef4444; }
+    .msg-card.priority-normal   { border-left-color: #2563eb; }
+    .msg-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .msg-sender { font-weight: 600; font-size: 14px; }
+    .msg-time   { font-size: 12px; color: #94a3b8; margin-left: auto; }
+    .msg-priority-badge { font-size: 11px; padding: 1px 7px; border-radius: 10px; font-weight: 600; }
+    .badge-normal   { background: #dbeafe; color: #1d4ed8; }
+    .badge-urgent   { background: #fef3c7; color: #92400e; }
+    .badge-critical { background: #fee2e2; color: #991b1b; }
+    .msg-content { font-size: 14px; line-height: 1.6; color: #374151; }
+    .msg-media   { margin-top: 10px; border-radius: 8px; overflow: hidden; max-height: 200px; }
+    .msg-media img   { width: 100%; object-fit: cover; }
+    .msg-media video { width: 100%; max-height: 200px; }
+    .msg-recalled { opacity: .4; }
+    .msg-recalled .msg-content::before { content: '[已撤回] '; color: #94a3b8; }
+
+    /* 解绑确认弹窗 */
+    .unbind-panel {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.55); z-index: 1100;
+      align-items: center; justify-content: center;
+    }
+    .unbind-panel.open { display: flex; }
+    .unbind-box {
+      background: white; border-radius: 14px; padding: 24px;
+      width: 360px; box-shadow: 0 16px 48px rgba(0,0,0,.35);
+    }
+    .unbind-box h3 { font-size: 16px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+    .unbind-box p  { font-size: 13px; color: #64748b; margin-bottom: 14px; line-height: 1.6; }
+    .unbind-input {
+      width: 100%; padding: 8px 12px;
+      border: 1px solid #e2e8f0; border-radius: 8px;
+      font-size: 13px; font-family: 'Courier New', monospace;
+      color: #1e293b; outline: none; transition: border-color .15s;
+      margin-bottom: 16px;
+    }
+    .unbind-input:focus { border-color: #dc2626; }
+    .unbind-footer { display: flex; gap: 8px; justify-content: flex-end; }
+
+    /* 高级配置面板 */
+    .config-panel {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.5); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .config-panel.open { display: flex; }
+    .config-box {
+      background: #1e293b; color: white; border-radius: 16px; padding: 24px;
+      width: 480px; max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    .config-box h2        { font-size: 18px; font-weight: 700; margin-bottom: 6px; color: white; }
+    .config-box .subtitle { font-size: 13px; color: rgba(255,255,255,.5); margin-bottom: 20px; }
+    .form-group  { margin-bottom: 16px; }
+    .form-label  { display: block; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.7); margin-bottom: 5px; }
+    .form-input  {
+      width: 100%; padding: 8px 12px;
+      background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+      border-radius: 8px; font-size: 13px; font-family: 'Courier New', monospace;
+      color: white; outline: none; transition: border-color .15s;
+    }
+    .form-input:focus { border-color: #2563eb; }
+    .form-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+    .form-hint   { font-size: 12px; color: rgba(255,255,255,.35); margin-top: 4px; }
+
+    /* 样式选择器 chip */
+    .style-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 20px; cursor: pointer; font-size: 12px;
+      background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+      color: rgba(255,255,255,.7); transition: all .15s; user-select: none;
+    }
+    .style-chip:hover { background: rgba(255,255,255,.14); color: white; }
+    .style-chip.selected { background: #2563eb; border-color: #2563eb; color: white; font-weight: 600; }
+    .chip-swatch {
+      display: inline-block; width: 14px; height: 14px;
+      border-radius: 3px; border: 1px solid rgba(255,255,255,.2); flex-shrink: 0;
+    }
+
+    /* 更新进度条 */
+    .update-bar {
+      display: none; background: #1e3a5f; color: white;
+      padding: 8px 20px; font-size: 13px; align-items: center; gap: 12px;
+    }
+    .update-bar.show { display: flex; }
+    .progress-track {
+      flex: 1; height: 6px; background: rgba(255,255,255,.2);
+      border-radius: 3px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; background: #4ade80; border-radius: 3px; transition: width .3s;
+    }
+
+    /* Toast 提示 */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: white; padding: 10px 20px;
+      border-radius: 10px; font-size: 13px; z-index: 9999;
+      opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show    { opacity: 1; }
+    .toast.success { background: #16a34a; }
+    .toast.error   { background: #dc2626; }
+  </style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-logo">📢</div>
+  <div class="header-title">教师喊话系统客户端</div>
+  <div class="status-badge">
+    <div class="status-dot unbound" id="statusDot"></div>
+    <span id="statusText">未绑定</span>
+  </div>
+  <span class="version-badge" id="versionBadge">v1.0.0</span>
+</header>
+
+<!-- 更新进度条 -->
+<div class="update-bar" id="updateBar">
+  <span>正在下载更新...</span>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill" style="width:0"></div>
+  </div>
+  <span id="progressText">0%</span>
+</div>
+
+<div class="content">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+
+    <!-- 设备绑定 -->
+    <div class="sidebar-section">
+      <h3>设备绑定</h3>
+
+      <!-- 未绑定：输入令牌 -->
+      <div id="bindForm">
+        <div class="bind-panel">
+          <p>请输入管理员提供的设备令牌，将本机与教室绑定后即可接收消息。</p>
+          <input type="text" id="tokenInput" class="bind-input" placeholder="粘贴设备令牌..." />
+          <button class="btn btn-primary btn-block" id="bindBtn" onclick="bindToken()">🔗 绑定设备</button>
+        </div>
+      </div>
+
+      <!-- 已绑定：显示教室信息 -->
+      <div id="boundInfo" style="display:none">
+        <div class="info-item">
+          <span class="info-label">已绑定教室</span>
+          <span class="info-value" id="classroomName">—</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">连接状态</span>
+          <span class="info-value" id="connStatus">初始化中...</span>
+        </div>
+        <button class="btn btn-danger btn-sm btn-block" onclick="unbindDevice()" style="margin-top:8px">解绑设备</button>
+      </div>
+    </div>
+
+    <!-- 今日统计（已绑定后显示） -->
+    <div class="sidebar-section" id="statsSection" style="display:none">
+      <h3>今日统计</h3>
+      <div class="info-item">
+        <span class="info-label">收到消息</span>
+        <span class="info-value" id="todayCount">0 条</span>
+      </div>
+    </div>
+
+    <!-- 操作 -->
+    <div class="sidebar-section">
+      <h3>操作</h3>
+      <button class="btn btn-outline btn-sm btn-block" onclick="openAdvancedConfig()">⚙️ 高级配置</button>
+      <button class="btn btn-outline btn-sm btn-block" onclick="checkUpdate()">🔄 检查更新</button>
+      <button class="btn btn-outline btn-sm btn-block" id="refreshBtn" onclick="refreshMessages()" style="display:none">↻ 刷新记录</button>
+      <button class="btn btn-outline btn-sm btn-block" id="clearBtn" onclick="clearMessages()" style="display:none">🗑️ 清空记录</button>
+    </div>
+
+  </aside>
+
+  <!-- 消息列表 -->
+  <section class="main-panel">
+    <div class="panel-header">
+      <h2>消息记录</h2>
+      <span id="msgCount" style="font-size:13px;color:#94a3b8">0 条</span>
+    </div>
+    <div class="msg-list" id="msgList">
+      <!-- 未绑定提示 -->
+      <div class="unbound-tip show" id="unboundTip">
+        <div class="icon">🔗</div>
+        <h3>尚未绑定教室</h3>
+        <p>请在左侧输入设备令牌完成绑定，绑定后将自动接收来自教师的消息通知。</p>
+      </div>
+      <!-- 已绑定但无消息 -->
+      <div class="msg-empty" id="emptyTip">
+        <div class="icon">📭</div>
+        <p>暂无消息，等待接收中...</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 高级配置面板（Supabase 端点 + 弹窗样式） -->
+<div class="config-panel" id="configPanel" onclick="if(event.target===this) closeAdvancedConfig()">
+  <div class="config-box">
+    <h2>⚙️ 高级配置</h2>
+    <p class="subtitle">调整 Supabase 端点（私有部署）与消息弹窗外观。</p>
+
+    <!-- Supabase 端点 -->
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">
+      后端连接
+    </div>
+    <div class="form-group">
+      <label class="form-label">Supabase URL</label>
+      <input type="text" id="cfgSupabaseUrl" class="form-input" placeholder="https://xxx.supabase.co" />
+      <div class="form-hint">后台服务地址，留空使用默认值</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Supabase Anon Key</label>
+      <input type="text" id="cfgSupabaseAnon" class="form-input" placeholder="eyJ..." />
+      <div class="form-hint">匿名访问密钥，留空使用默认值</div>
+    </div>
+
+    <!-- 弹窗样式 -->
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.08em;margin:18px 0 10px;">
+      弹窗外观
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">背景颜色</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <label class="style-chip" data-group="bgColor" data-value="dark">
+          <input type="radio" name="bgColor" value="dark" style="display:none"/>
+          <span class="chip-swatch" style="background:#0f172a"></span>深色
+        </label>
+        <label class="style-chip" data-group="bgColor" data-value="blue">
+          <input type="radio" name="bgColor" value="blue" style="display:none"/>
+          <span class="chip-swatch" style="background:#172554"></span>深蓝
+        </label>
+        <label class="style-chip" data-group="bgColor" data-value="green">
+          <input type="radio" name="bgColor" value="green" style="display:none"/>
+          <span class="chip-swatch" style="background:#052e16"></span>深绿
+        </label>
+        <label class="style-chip" data-group="bgColor" data-value="red">
+          <input type="radio" name="bgColor" value="red" style="display:none"/>
+          <span class="chip-swatch" style="background:#450a0a"></span>深红
+        </label>
+        <label class="style-chip" data-group="bgColor" data-value="purple">
+          <input type="radio" name="bgColor" value="purple" style="display:none"/>
+          <span class="chip-swatch" style="background:#2e1065"></span>深紫
+        </label>
+        <label class="style-chip" data-group="bgColor" data-value="custom">
+          <input type="radio" name="bgColor" value="custom" style="display:none"/>
+          <span class="chip-swatch" style="background:linear-gradient(135deg,#555,#aaa)"></span>自定义
+        </label>
+      </div>
+      <div id="customColorRow" style="display:none;margin-top:8px;align-items:center;gap:8px;">
+        <input type="color" id="cfgBgCustom" value="#0f172a" style="width:36px;height:32px;border:none;background:none;cursor:pointer;border-radius:6px;" />
+        <span style="font-size:12px;color:rgba(255,255,255,.5);">选择自定义颜色</span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">字体大小</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <label class="style-chip" data-group="fontSize" data-value="small">
+          <input type="radio" name="fontSize" value="small" style="display:none"/>小（13px）
+        </label>
+        <label class="style-chip" data-group="fontSize" data-value="medium">
+          <input type="radio" name="fontSize" value="medium" style="display:none"/>中（16px）
+        </label>
+        <label class="style-chip" data-group="fontSize" data-value="large">
+          <input type="radio" name="fontSize" value="large" style="display:none"/>大（19px）
+        </label>
+        <label class="style-chip" data-group="fontSize" data-value="xlarge">
+          <input type="radio" name="fontSize" value="xlarge" style="display:none"/>超大（23px）
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">弹出位置</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <label class="style-chip" data-group="position" data-value="bottom-right">
+          <input type="radio" name="notifyPosition" value="bottom-right" style="display:none"/>右下角
+        </label>
+        <label class="style-chip" data-group="position" data-value="top-right">
+          <input type="radio" name="notifyPosition" value="top-right" style="display:none"/>右上角
+        </label>
+        <label class="style-chip" data-group="position" data-value="bottom-left">
+          <input type="radio" name="notifyPosition" value="bottom-left" style="display:none"/>左下角
+        </label>
+        <label class="style-chip" data-group="position" data-value="top-left">
+          <input type="radio" name="notifyPosition" value="top-left" style="display:none"/>左上角
+        </label>
+        <label class="style-chip" data-group="position" data-value="center">
+          <input type="radio" name="notifyPosition" value="center" style="display:none"/>居中
+        </label>
+      </div>
+    </div>
+
+    <!-- 启动 -->
+    <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.08em;margin:18px 0 10px;">
+      启动
+    </div>
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;min-height:32px;">
+        <input type="checkbox" id="cfgAutoLaunch" style="width:18px;height:18px;accent-color:#2563eb;cursor:pointer;flex-shrink:0;" />
+        <span style="font-size:14px;">开机启动<span style="font-size:12px;color:rgba(255,255,255,.45);margin-left:8px;">Windows 开机后自动运行本客户端</span></span>
+      </label>
+    </div>
+
+    <div class="form-footer">
+      <button class="btn btn-outline" onclick="closeAdvancedConfig()">取消</button>
+      <button class="btn btn-primary" onclick="saveAdvancedConfig()">保存并重连</button>
+    </div>
+  </div>
+</div>
+
+<!-- 解绑确认弹窗 -->
+<div class="unbind-panel" id="unbindPanel">
+  <div class="unbind-box">
+    <h3>🔓 解绑设备</h3>
+    <p>解绑后本机将停止接收消息通知。<br>确认要解绑当前设备吗？</p>
+    <div class="unbind-footer">
+      <button class="btn btn-outline" onclick="closeUnbindPanel()">取消</button>
+      <button class="btn btn-danger" id="unbindConfirmBtn" onclick="confirmUnbind()">确认解绑</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const api = window.electronAPI;
+  let messages = [];
+  let isBound  = false;
+
+  // ── 初始化 ──────────────────────────────────────
+  var pollTimer = null;
+
+  // 启动定时轮询（每3秒拉一次，已有去重，不会重复）
+  function startPolling() {
+    if (pollTimer) return; // 避免重复启动
+    loadHistory(); // 立即拉一次
+    pollTimer = setInterval(loadHistory, 3000);
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  async function init() {
+    const version = await api.getVersion();
+    document.getElementById('versionBadge').textContent = 'v' + version;
+
+    const status = await api.getConnectionStatus();
+    isBound = status.bound;
+    renderBoundState(status.bound, status.classroomName);
+    if (status.bound) {
+      setStatus(status.realtimeReady ? 'connected' : 'connecting');
+      startPolling();
+    }
+
+    // 连接状态变更
+    api.onConnectionStatus(function(s) {
+      setStatus(s);
+      if (s === 'connected' || s === 'connecting') {
+        startPolling();
+      } else if (s === 'unbound') {
+        stopPolling();
+      }
+    });
+
+    // 历史消息（主进程 push 模式，双保险）
+    api.onHistoryMessages(function(msgs) { mergeHistory(msgs); });
+
+    // 新消息（弹窗同步推送到列表，即时追加）
+    api.onShowNotification(function(data) {
+      if (data && data.type !== 'announcement') addMessage(data);
+    });
+
+    api.onRecall(function(msgId) { recallMessage(msgId); });
+
+    // TTS（主窗口 fallback）
+    api.onTtsSpeak(function(text) {
+      if ('speechSynthesis' in window) {
+        var utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 0.9;
+        window.speechSynthesis.speak(utter);
+      }
+    });
+
+    api.onUpdateDownloading(function() {
+      document.getElementById('updateBar').classList.add('show');
+    });
+    api.onUpdateProgress(function(pct) {
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressText').textContent = pct + '%';
+      if (pct >= 100) document.getElementById('updateBar').classList.remove('show');
+    });
+  }
+
+  // ── 主动拉取历史消息（主进程 IPC handle）──────────
+  async function loadHistory() {
+    try {
+      var msgs = await api.getHistoryMessages();
+      if (Array.isArray(msgs) && msgs.length > 0) mergeHistory(msgs);
+    } catch (e) {
+      console.warn('拉取历史消息失败', e);
+    }
+  }
+
+  // ── 合并历史消息到列表（去重+排序，不触发弹窗/TTS）─
+  function mergeHistory(msgs) {
+    if (!Array.isArray(msgs) || msgs.length === 0) return;
+    var existingIds = new Set(messages.map(function(m) { return m.id; }));
+    var added = false;
+    msgs.forEach(function(m) {
+      if (!existingIds.has(m.id)) {
+        messages.push(Object.assign({}, m, {
+          receivedAt: m.sentAt ? new Date(m.sentAt) : new Date()
+        }));
+        existingIds.add(m.id);
+        added = true;
+      }
+    });
+    if (added) {
+      messages.sort(function(a, b) {
+        return new Date(b.receivedAt) - new Date(a.receivedAt);
+      });
+      renderMessages();
+      updateTodayCount();
+    }
+  }
+
+  // ── 绑定设备 ─────────────────────────────────────
+  async function bindToken() {
+    var token = document.getElementById('tokenInput').value.trim();
+    if (!token) { showToast('请输入设备令牌', 'error'); return; }
+    var btn = document.getElementById('bindBtn');
+    btn.disabled = true;
+    btn.textContent = '绑定中...';
+    var result = await api.bindToken(token);
+    btn.disabled = false;
+    btn.textContent = '🔗 绑定设备';
+    if (result.success) {
+      isBound = true;
+      renderBoundState(true, result.classroomName);
+      showToast('绑定成功：' + result.classroomName, 'success');
+      startPolling();
+    } else {
+      showToast(result.message || '绑定失败', 'error');
+    }
+  }
+
+  // ── 解绑设备（确认弹窗，无需输入令牌）────────────
+  function unbindDevice() {
+    document.getElementById('unbindPanel').classList.add('open');
+  }
+
+  function closeUnbindPanel() {
+    document.getElementById('unbindPanel').classList.remove('open');
+  }
+
+  async function confirmUnbind() {
+    var btn = document.getElementById('unbindConfirmBtn');
+    btn.disabled = true; btn.textContent = '解绑中...';
+    var result = await api.unbind();
+    btn.disabled = false; btn.textContent = '确认解绑';
+    if (!result.success) {
+      showToast(result.message || '解绑失败', 'error');
+      return;
+    }
+    closeUnbindPanel();
+    isBound = false;
+    messages = [];
+    stopPolling();
+    renderBoundState(false, '');
+    setStatus('unbound');
+    renderMessages();
+    showToast('设备已解绑');
+  }
+
+  // ── 切换绑定状态 UI ──────────────────────────────
+  function renderBoundState(bound, classroomName) {
+    document.getElementById('bindForm').style.display     = bound ? 'none'         : 'block';
+    document.getElementById('boundInfo').style.display    = bound ? 'block'        : 'none';
+    document.getElementById('statsSection').style.display = bound ? 'block'        : 'none';
+    document.getElementById('clearBtn').style.display     = bound ? 'inline-flex'  : 'none';
+    document.getElementById('refreshBtn').style.display   = bound ? 'inline-flex'  : 'none';
+    document.getElementById('unboundTip').classList.toggle('show', !bound);
+    document.getElementById('emptyTip').style.display     = bound ? 'flex'         : 'none';
+    if (bound && classroomName) {
+      document.getElementById('classroomName').textContent = classroomName;
+    }
+  }
+
+  // ── 连接状态 ─────────────────────────────────────
+  function setStatus(s) {
+    var dot  = document.getElementById('statusDot');
+    var text = document.getElementById('statusText');
+    var conn = document.getElementById('connStatus');
+    dot.className = 'status-dot';
+    if (s === 'connected') {
+      text.textContent = '已连接';
+      if (conn) { conn.textContent = '在线'; conn.style.color = '#16a34a'; }
+    } else if (s === 'connecting') {
+      dot.classList.add('connecting');
+      text.textContent = '连接中...';
+      if (conn) { conn.textContent = '连接中'; conn.style.color = '#d97706'; }
+    } else if (s === 'unbound') {
+      dot.classList.add('unbound');
+      text.textContent = '未绑定';
+    } else {
+      dot.classList.add('offline');
+      text.textContent = '连接断开';
+      if (conn) { conn.textContent = '离线'; conn.style.color = '#dc2626'; }
+    }
+  }
+
+  // ── 消息管理 ─────────────────────────────────────
+  function addMessage(msg) {
+    messages.unshift(Object.assign({}, msg, { receivedAt: new Date() }));
+    renderMessages();
+    updateTodayCount();
+  }
+
+  function recallMessage(msgId) {
+    var m = messages.find(function(x) { return x.id === msgId; });
+    if (m) { m.recalled = true; renderMessages(); }
+  }
+
+  function clearMessages() {
+    if (confirm('确定清空所有消息记录？')) {
+      messages = [];
+      renderMessages();
+      updateTodayCount();
+    }
+  }
+
+  // ── 手动刷新记录（reload 页面）───────────────────
+  function refreshMessages() {
+    window.location.reload();
+  }
+
+  function renderMessages() {
+    var list  = document.getElementById('msgList');
+    var empty = document.getElementById('emptyTip');
+    var unbnd = document.getElementById('unboundTip');
+    document.getElementById('msgCount').textContent = messages.length + ' 条';
+
+    if (!isBound) return;
+
+    if (messages.length === 0) {
+      list.innerHTML = '';
+      unbnd.classList.remove('show');
+      empty.style.display = 'flex';
+      list.appendChild(empty);
+      return;
+    }
+    empty.style.display = 'none';
+    unbnd.classList.remove('show');
+    list.innerHTML = messages.map(function(m) {
+      return '<div class="msg-card priority-' + m.priority + (m.recalled ? ' msg-recalled' : '') + '">'
+        + '<div class="msg-header">'
+        + '<span class="msg-sender">' + escHtml(m.title || m.senderName || '消息') + '</span>'
+        + '<span class="msg-priority-badge badge-' + m.priority + '">'
+        + (m.priority === 'critical' ? '特急' : m.priority === 'urgent' ? '紧急' : '普通')
+        + '</span>'
+        + '<span class="msg-time">' + formatTime(m.receivedAt) + '</span>'
+        + '</div>'
+        + '<div class="msg-content">' + escHtml(m.content || '') + '</div>'
+        + (m.mediaUrl ? renderMedia(m) : '')
+        + '</div>';
+    }).join('');
+  }
+
+  function renderMedia(m) {
+    if (m.mediaType === 'image') return '<div class="msg-media"><img src="' + escHtml(m.mediaUrl) + '" alt="图片" loading="lazy" /></div>';
+    if (m.mediaType === 'video') return '<div class="msg-media"><video src="' + escHtml(m.mediaUrl) + '" controls></video></div>';
+    return '';
+  }
+
+  function updateTodayCount() {
+    var today = new Date().toDateString();
+    // 优先用 sentAt（服务器发送时间），确保历史消息也能正确统计
+    var cnt = messages.filter(function(m) {
+      var t = m.sentAt ? new Date(m.sentAt) : new Date(m.receivedAt);
+      return t.toDateString() === today;
+    }).length;
+    document.getElementById('todayCount').textContent = cnt + ' 条';
+  }
+
+  // ── 高级配置 ─────────────────────────────────────
+  async function openAdvancedConfig() {
+    var config = await api.getConfig();
+    document.getElementById('cfgSupabaseUrl').value  = config.supabaseUrl  || '';
+    document.getElementById('cfgSupabaseAnon').value = config.supabaseAnon || '';
+
+    // 还原样式选择
+    setChipSelected('bgColor',   config.notifyBgColor   || 'dark');
+    setChipSelected('fontSize',  config.notifyFontSize  || 'medium');
+    setChipSelected('position',  config.notifyPosition  || 'bottom-right');
+    document.getElementById('cfgBgCustom').value = config.notifyBgCustom || '#0f172a';
+    var isCustom = (config.notifyBgColor === 'custom');
+    document.getElementById('customColorRow').style.display = isCustom ? 'flex' : 'none';
+
+    // 还原开机启动勾选状态
+    document.getElementById('cfgAutoLaunch').checked = config.autoLaunch !== false;
+
+    document.getElementById('configPanel').classList.add('open');
+  }
+
+  function setChipSelected(group, value) {
+    var chips = document.querySelectorAll('[data-group="' + group + '"]');
+    chips.forEach(function(c) {
+      if (c.dataset.value === value) {
+        c.classList.add('selected');
+        var radio = c.querySelector('input[type=radio]');
+        if (radio) radio.checked = true;
+      } else {
+        c.classList.remove('selected');
+      }
+    });
+  }
+
+  // chip 点击事件
+  document.querySelectorAll('.style-chip').forEach(function(chip) {
+    chip.addEventListener('click', function() {
+      var group = chip.dataset.group;
+      setChipSelected(group, chip.dataset.value);
+      if (group === 'bgColor') {
+        var isCustom = chip.dataset.value === 'custom';
+        document.getElementById('customColorRow').style.display = isCustom ? 'flex' : 'none';
+      }
+    });
+  });
+
+  function closeAdvancedConfig() {
+    document.getElementById('configPanel').classList.remove('open');
+  }
+
+  async function saveAdvancedConfig() {
+    var bgColor = document.querySelector('[data-group="bgColor"].selected');
+    var fontSize = document.querySelector('[data-group="fontSize"].selected');
+    var position = document.querySelector('[data-group="position"].selected');
+    var cfg = {
+      supabaseUrl:    document.getElementById('cfgSupabaseUrl').value.trim(),
+      supabaseAnon:   document.getElementById('cfgSupabaseAnon').value.trim(),
+      notifyBgColor:  bgColor   ? bgColor.dataset.value   : 'dark',
+      notifyBgCustom: document.getElementById('cfgBgCustom').value,
+      notifyFontSize: fontSize  ? fontSize.dataset.value  : 'medium',
+      notifyPosition: position  ? position.dataset.value  : 'bottom-right',
+      autoLaunch:     document.getElementById('cfgAutoLaunch').checked,
+    };
+    var res = await api.saveAdvancedConfig(cfg);
+    closeAdvancedConfig();
+    if (res && res.autoLaunchError) {
+      showToast(res.autoLaunchError, 'error');
+    } else {
+      showToast('高级配置已保存，正在重连...', 'success');
+    }
+  }
+
+  // ── 检查更新 ─────────────────────────────────────
+  function checkUpdate() { api.checkUpdate(); }
+
+  // ── Toast ────────────────────────────────────────
+  var toastTimer = null;
+  function showToast(msg, type) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (type ? ' ' + type : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { el.classList.remove('show'); }, 3000);
+  }
+
+  // ── 工具函数 ─────────────────────────────────────
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function formatTime(d) {
+    var dt = new Date(d);
+    return dt.getHours().toString().padStart(2, '0') + ':' + dt.getMinutes().toString().padStart(2, '0');
+  }
+
+  init();
+</script>
+</body>
+</html>
