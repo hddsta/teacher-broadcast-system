@@ -29,6 +29,18 @@ const USERS = {
   teacher: toUser(db.users.find(u => u.role === 'teacher')),
 };
 
+// 从授权文件动态读取敏感标识，供截图脱敏（不修改授权文件本身）
+const SENSITIVE = [
+  ['怀集县第一中学', '示例中学'],
+];
+try {
+  const lic = JSON.parse(fs.readFileSync(path.join(ROOT, '教师喊话系统-局域网版/server/data/license.json'), 'utf8'));
+  const pay = JSON.parse(Buffer.from(lic.payload, 'base64').toString('utf8'));
+  if (pay.machineId) SENSITIVE.push([pay.machineId, 'A1B2C3D4-0000-0000-0000-000000000000']);
+  if (pay.licenseId) SENSITIVE.push([pay.licenseId, 'L-00000000-000000']);
+  if (pay.schoolName) SENSITIVE.push([pay.schoolName, '示例中学']);
+} catch (e) { /* 授权文件缺失时仅脱敏校名 */ }
+
 // [文件名, 路由, 身份]  身份：admin 管理员 / head 班主任 / grade 年级级长 / teacher 科任
 const SHOTS = [
   ['01-login', '/', null],
@@ -70,25 +82,26 @@ app.whenReady().then(async () => {
     await win.webContents.executeJavaScript('sessionStorage.setItem("tts_current_user", '
       + JSON.stringify(JSON.stringify(USERS[who])) + ')');
   }
-  // 截图脱敏：仅替换 DOM 上显示的真实校名，不改数据库/授权文件/服务端
+  // 截图脱敏：仅替换 DOM 上显示的真实校名/机器码/授权编号，不改数据库/授权文件/服务端
   async function scrubSchoolName() {
+    const rules = JSON.stringify(SENSITIVE);
     await win.webContents.executeJavaScript(`(function(){
-      var FROM='怀集县第一中学', TO='示例中学';
-      function rep(s){return typeof s==='string'?s.split(FROM).join(TO):s;}
+      var RULES=${rules};
+      function rep(s){if(typeof s!=='string')return s;for(var i=0;i<RULES.length;i++){if(RULES[i][0])s=s.split(RULES[i][0]).join(RULES[i][1]);}return s;}
       try{
         var w=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), n;
-        while(n=w.nextNode()){ if(n.nodeValue && n.nodeValue.indexOf(FROM)>=0) n.nodeValue=rep(n.nodeValue); }
+        while(n=w.nextNode()){ if(n.nodeValue) n.nodeValue=rep(n.nodeValue); }
       }catch(e){}
       try{
         document.querySelectorAll('input,textarea').forEach(function(el){
-          if(el.value && el.value.indexOf(FROM)>=0) el.value=rep(el.value);
-          if(el.placeholder && el.placeholder.indexOf(FROM)>=0) el.placeholder=rep(el.placeholder);
+          if(el.value) el.value=rep(el.value);
+          if(el.placeholder) el.placeholder=rep(el.placeholder);
         });
       }catch(e){}
       try{
         document.querySelectorAll('[title],[alt],[aria-label]').forEach(function(el){
           ['title','alt','aria-label'].forEach(function(a){
-            var v=el.getAttribute(a); if(v && v.indexOf(FROM)>=0) el.setAttribute(a, rep(v));
+            var v=el.getAttribute(a); if(v) el.setAttribute(a, rep(v));
           });
         });
       }catch(e){}
