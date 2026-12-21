@@ -44,7 +44,7 @@
 
 - 现象：部署机只拷了新版 `server.cjs`，启动报 `Cannot find module './license-guard.cjs'`，服务起不来。
 - 修复：`server.cjs` 中 `require('./license-guard.cjs')` 改为 try/catch 容错；缺失时打印提示并降级为「授权守卫不阻断」（`/health.license = "disabled"`，`/api/license/status.enforcement.mode = "disabled"`），服务正常启动、其余功能（含端口映射版 `/config.js`）不受影响。保留 `license-guard.cjs` 时行为不变。
-- 验证：在缺少 `license-guard.cjs` 的临时副本中以 PORT=18099 启动成功，`/health` 返回 `ok:true, license:"disabled"`，`Host: 61.146.214.126:7788` 下 `/config.js` 下发 `http://61.146.214.126:7788`；正式服务端已重启，部署自检全通过；更新基线 MD5 `0477f576b3f12b6c7163343ac0ace6b2`。
+- 验证：在缺少 `license-guard.cjs` 的临时副本中以 PORT=18099 启动成功，`/health` 返回 `ok:true, license:"disabled"`，`Host: <部署域名:端口>` 下 `/config.js` 下发对应地址；正式服务端已重启，部署自检全通过；更新基线 MD5 `0477f576b3f12b6c7163343ac0ace6b2`。
 
 ## 1.1.26 — 2026-12-17 15:30（外网端口映射访问：修复 /config.js 固定拼 :8080 导致登录报账号错误）
 
@@ -125,7 +125,7 @@
 ## 1.1.19 — 2026-12-17 10:29（修复上报被 422 拒收 + 奖励字幕移至右侧空白区）
 
 - **"排行还是 0" 的真正根因**：
-  - 已装客户端 asar MD5 与 1.1.18 构建完全一致（`2107b1ea…`），版本不是问题；配置 `readingGrade=高一A级`、`classroomId=1111`、`serverUrl=http://10.180.4.9:8080`、`readingSchoolId=""`。
+  - 已装客户端 asar MD5 与 1.1.18 构建完全一致（`2107b1ea…`），版本不是问题；配置 `readingGrade=高一A级`、`classroomId=1111`、`serverUrl=http://<内网地址>:8080`、`readingSchoolId=""`。
   - 客户端 `triggerReward` 上报 `school_id: ""`（单校模式未配置学校 ID），而服务端 `REQUIRED_BY_TABLE.reading_events` 把 `school_id` 列为必填且 `validateWrite` 拒绝空串 → **422 `缺少必填字段：school_id`**，`.catch()` 只写日志，用户看不到。达标动画/字幕照常弹出，但事件永不入库 → 排行恒为 0。
   - 实测复现：`POST /rest/v1/reading_events`（school_id="") → `422 {"message":"缺少必填字段：school_id"}`。
 - **修复**：

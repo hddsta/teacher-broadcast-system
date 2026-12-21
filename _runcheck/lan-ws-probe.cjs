@@ -1,5 +1,5 @@
 'use strict';
-/* 本地 10.180.4.9:8080 实时链路诊断：订阅 /lan-ws → 触发一次写 → 观察广播 → 清理测试记录 */
+/* 本地实时链路诊断：订阅 /lan-ws → 触发一次写 → 观察广播 → 清理测试记录 */
 const WebSocket = require('F:/222222/教师喊话系统/教师喊话系统-读书声集成版/教师喊话系统-局域网版/客户端源码/node_modules/ws');
 const http = require('node:http');
 const BASE = 'http://127.0.0.1:8080';
