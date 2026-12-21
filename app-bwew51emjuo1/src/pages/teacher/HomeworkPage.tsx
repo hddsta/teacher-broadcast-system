@@ -54,7 +54,8 @@ export default function HomeworkPage() {
 
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [subject, setSubject] = useState('');
+  // 学科 / 布置老师默认带出当前登录教师的任教学科与姓名，用户仍可手动修改
+  const [subject, setSubject] = useState(user?.subject || '');
   const [teacherName, setTeacherName] = useState(user?.displayName || '');
   const [content, setContent] = useState('');
   const [receiveDate, setReceiveDate] = useState(() => localDate(new Date()));
@@ -67,7 +68,15 @@ export default function HomeworkPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string[]>([]);
 
-  const subjects = useMemo(() => subjectsStore.getAll().slice(), []);
+  // 科目库 + 当前教师任教学科（兼容历史自定义学科，保证默认值能选中）
+  const subjects = useMemo(() => {
+    const list = subjectsStore.getAll().slice();
+    const mySubject = user?.subject?.trim();
+    if (mySubject && !list.some(s => s.name === mySubject)) {
+      list.push({ id: `self-${mySubject}`, name: mySubject, sortOrder: 999, createdAt: '' });
+    }
+    return list;
+  }, [user?.subject]);
 
   function reload() {
     setList(homeworkStore.getAll().slice());
@@ -76,6 +85,7 @@ export default function HomeworkPage() {
   useEffect(() => {
     const reloadClassrooms = () => setClassrooms(getSendableClassrooms(user));
     reloadClassrooms();
+    setSubject(user?.subject || '');
     setTeacherName(user?.displayName || '');
     reload();
     window.addEventListener('classroom-bindings-changed', reloadClassrooms);
@@ -84,7 +94,7 @@ export default function HomeworkPage() {
       window.removeEventListener('classroom-bindings-changed', reloadClassrooms);
       window.removeEventListener('homework-changed', reload);
     };
-  }, [user?.id]);
+  }, [user?.id, user?.subject, user?.displayName]);
 
   // 默认选中全部可发送班级
   useEffect(() => {
@@ -270,7 +280,7 @@ export default function HomeworkPage() {
 
   function resetForm() {
     setEditingId(null);
-    setSubject('');
+    setSubject(user?.subject || '');
     setTeacherName(user?.displayName || '');
     setContent('');
     setReceiveDate(localDate(new Date()));
