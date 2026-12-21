@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   Send, School, History, FileText, Monitor, FolderOpen,
-  Layers, Menu, LogOut, Settings, ChevronRight, Bell, MonitorDown, UserCircle, Inbox, Trash2, CalendarRange, Paperclip, ClipboardPen, AudioLines, BarChart3
+  Layers, Menu, LogOut, Settings, ChevronRight, MonitorDown, UserCircle, Inbox, Trash2, CalendarRange, Paperclip, ClipboardPen, AudioLines, BarChart3
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clientDownloadStore, inboxStore } from '@/services/store';
@@ -142,12 +142,10 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
       {/* Logo */}
       <div className="p-4 border-b border-sidebar-border">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4 text-primary-foreground" />
-          </div>
+          <span className="tbs-mark" aria-hidden="true">TBS</span>
           <div className="min-w-0">
             <div className="text-sm font-semibold text-sidebar-accent-foreground truncate">教师喊话系统</div>
-            <div className="text-xs text-sidebar-foreground opacity-70">Teacher Talk</div>
+            <div className="text-[10px] text-sidebar-foreground opacity-70 truncate">Teacher Broadcast System</div>
           </div>
         </div>
       </div>
