@@ -9,10 +9,10 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { classroomStore, userStore, logStore, genId } from '@/services/store';
+import { classroomStore, gradeStore, userStore, logStore, genId } from '@/services/store';
 import type { Classroom, User } from '@/types/types';
 import { TablePagination } from '@/components/admin/TablePagination';
-import { Plus, Pencil, Trash2, Search, Wifi, WifiOff, Copy, CheckCircle, XCircle, Ban, CircleCheck } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, SlidersHorizontal, Wifi, WifiOff, Copy, CheckCircle, XCircle, Ban, CircleCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 const STATUS_LABELS: Record<string, string> = { active: '正常', pending: '待审核', disabled: '已禁用' };
@@ -27,6 +27,7 @@ export default function AdminClassroomPage() {
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [teachers, setTeachers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
+  const [gradeFilter, setGradeFilter] = useState('all');
   const [tab, setTab] = useState<'all' | 'pending'>('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -67,16 +68,24 @@ export default function AdminClassroomPage() {
 
   const pendingCount = useMemo(() => classrooms.filter(c => c.status === 'pending').length, [classrooms]);
 
+  // 筛选项：年级取年级库，并合并教室中已存在的值（兼容手工填写的历史年级）
+  const gradeOptions = useMemo(() => {
+    const fromStore = gradeStore.getAll().map(g => g.name);
+    const fromClassrooms = classrooms.map(c => c.grade).filter(Boolean) as string[];
+    return Array.from(new Set([...fromStore, ...fromClassrooms])).sort((a, b) => a.localeCompare(b, 'zh'));
+  }, [classrooms]);
+
   const filtered = useMemo(() => {
     return classrooms.filter(c => {
       const matchSearch = !search || c.name.includes(search) || c.school.includes(search);
+      const matchGrade = gradeFilter === 'all' || (gradeFilter === '__none__' ? !c.grade : c.grade === gradeFilter);
       const matchTab = tab === 'pending' ? c.status === 'pending' : c.status !== 'pending';
-      return matchSearch && matchTab;
+      return matchSearch && matchGrade && matchTab;
     });
-  }, [classrooms, search, tab]);
+  }, [classrooms, search, gradeFilter, tab]);
 
-  // 搜索/标签/每页条数变化时回到第一页；删除后若当前页越界则自动回退
-  useEffect(() => { setPage(1); }, [search, tab, pageSize]);
+  // 搜索/年级/标签/每页条数变化时回到第一页；删除后若当前页越界则自动回退
+  useEffect(() => { setPage(1); }, [search, gradeFilter, tab, pageSize]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const paged = useMemo(() => filtered.slice((safePage - 1) * pageSize, safePage * pageSize), [filtered, safePage, pageSize]);
@@ -187,7 +196,25 @@ export default function AdminClassroomPage() {
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input placeholder="搜索教室或学校..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
           </div>
-          <span className="text-xs text-muted-foreground tabular-nums">筛选出 {filtered.length} 间</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground mr-0.5">
+            <SlidersHorizontal className="w-3.5 h-3.5" />筛选
+          </span>
+          <Select value={gradeFilter} onValueChange={setGradeFilter}>
+            <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="全部年级" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">全部年级</SelectItem>
+              {gradeOptions.map(g => <SelectItem key={g} value={g} className="text-xs">{g}</SelectItem>)}
+              <SelectItem value="__none__" className="text-xs">未设年级</SelectItem>
+            </SelectContent>
+          </Select>
+          {(gradeFilter !== 'all' || search) && (
+            <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => { setGradeFilter('all'); setSearch(''); }}>
+              清除筛选
+            </Button>
+          )}
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">筛选出 {filtered.length} 间</span>
         </div>
 
         <Card className="shadow-card">
