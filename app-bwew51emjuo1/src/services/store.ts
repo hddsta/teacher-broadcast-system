@@ -1213,6 +1213,17 @@ export const homeworkStore = {
   getAll: () => cache.homework,
   /** 某位老师布置的作业（按创建时间倒序） */
   getMine: (teacherId: string) => cache.homework.filter(h => h.teacherId === teacherId),
+  /** 按归属老师直查数据库（权限隔离：请求本身不拉取其他老师的作业） */
+  getMineFromDb: async (teacherId: string): Promise<Homework[]> => {
+    if (!teacherId) return [];
+    const { data } = await supabase
+      .from('homework')
+      .select('*')
+      .eq('teacher_id', teacherId)
+      .order('created_at', { ascending: false })
+      .limit(300);
+    return (data || []).map(r => rowToHomework(r as Record<string, unknown>));
+  },
   /** 对指定老师可见的作业：自己布置的，或布置给自己所带班级的 */
   getVisible: (user: User | null): Homework[] => {
     if (!user) return [];

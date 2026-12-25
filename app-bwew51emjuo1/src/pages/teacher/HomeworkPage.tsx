@@ -64,7 +64,6 @@ export default function HomeworkPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [list, setList] = useState<Homework[]>([]);
   const [saving, setSaving] = useState(false);
-  const [onlyMine, setOnlyMine] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string[]>([]);
 
@@ -78,8 +77,16 @@ export default function HomeworkPage() {
     return list;
   }, [user?.subject]);
 
-  function reload() {
-    setList(homeworkStore.getAll().slice());
+  /** 查询与展示统一按当前登录老师归属隔离：仅拉取本人作业，离线兜底也只取本地缓存中本人记录 */
+  async function reload() {
+    const teacherId = user?.id || '';
+    if (!teacherId) { setList([]); return; }
+    try {
+      const mine = await homeworkStore.getMineFromDb(teacherId);
+      setList(mine.filter(h => h.teacherId === teacherId));
+    } catch {
+      setList(homeworkStore.getMine(teacherId));
+    }
   }
 
   useEffect(() => {
@@ -106,7 +113,8 @@ export default function HomeworkPage() {
 
   const today = localDate(new Date());
   const visibleList = useMemo(() => {
-    const filtered = onlyMine ? list.filter(h => h.teacherId === user?.id) : list;
+    // 展示层再兜底一次归属校验，防止实时同步或并发刷新带入他人记录
+    const filtered = list.filter(h => h.teacherId === user?.id);
     return filtered.slice().sort((a, b) => {
       // 待发送优先，其次当天优先，再按接收日期倒序、创建时间倒序
       const rank = (h: Homework) => h.status === 'pending' ? 3 : (h.receiveDate === today ? 2 : 1);
@@ -115,7 +123,7 @@ export default function HomeworkPage() {
       if (a.receiveDate !== b.receiveDate) return b.receiveDate.localeCompare(a.receiveDate);
       return b.createdAt.localeCompare(a.createdAt);
     });
-  }, [list, onlyMine, user?.id, today]);
+  }, [list, user?.id, today]);
 
   const sel = useListSelection(visibleList);
 
@@ -185,7 +193,7 @@ export default function HomeworkPage() {
         toast.success(isScheduled ? `已设定定时发送：${fmtTime(payload.scheduledAt)}` : '作业已发布，客户端将展示当天的作业');
       }
       resetForm();
-      reload();
+      await reload();
     } catch (e) {
       toast.error((editingId ? '保存失败：' : '发布失败：') + (e instanceof Error ? e.message : '请检查服务端连接'));
     } finally {
@@ -503,12 +511,11 @@ export default function HomeworkPage() {
               <div className="hw-panel-head">
                 <span className="hw-index">02</span>
                 <span className="hw-panel-title">作业清单</span>
-                <span className="hw-panel-note">共 {list.length} 条 · 待发送 {list.filter(h => h.status === 'pending').length}</span>
+                <span className="hw-panel-note">共 {visibleList.length} 条 · 待发送 {visibleList.filter(h => h.status === 'pending').length}</span>
               </div>
               <div className="hw-panel-body">
                 <div className="hw-toolbar" style={{ marginBottom: 12 }}>
-                  <label className="hw-toggle"><input type="checkbox" checked={onlyMine}
-                    onChange={e => { setOnlyMine(e.target.checked); sel.setPage(1); sel.clearSelection(); }} />只看我布置的</label>
+                  <span className="hw-toggle">仅显示我布置的作业</span>
                   <button className="hw-ghost" onClick={reload}><RotateCcw size={13} />刷新</button>
                 </div>
                 <ListToolbar
@@ -518,7 +525,7 @@ export default function HomeworkPage() {
                 />
                 <div className="hw-list">
                   {sel.total === 0 ? (
-                    <div className="hw-empty"><Inbox /><div>暂无作业记录<br />发布后会出现在这里</div></div>
+                    <div className="hw-empty"><Inbox /><div>暂无我布置的作业记录<br />发布后会出现在这里</div></div>
                   ) : sel.pageItems.map(h => (
                     <div className={`hw-card ${editingId === h.id ? 'editing' : ''} ${sel.selected.has(h.id) ? 'selected' : ''}`} key={h.id}>
                       <div className="hw-card-top">
