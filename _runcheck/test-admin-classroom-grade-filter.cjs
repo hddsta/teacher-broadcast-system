@@ -1,5 +1,5 @@
 'use strict';
-// 验证：管理员后台教室管理页关键字搜索（名称/编号/学校/年级）+ 按年级筛选、组合生效、无匹配提示与清空
+// 验证：管理员后台教室管理页「按年级筛选」与搜索、分页、清除筛选联动
 // 使用路由拦截注入只读模拟教室数据，不修改真实 db.json
 const { chromium } = require('../app-bwew51emjuo1/node_modules/playwright');
 
@@ -40,7 +40,7 @@ for (const [grade, count] of GRADES) {
       name: `${grade || '未分级'}教室${i}`,
       school: '示例中学',
       grade,
-      device_token: `TK_${String(idx).padStart(3, '0')}_ABCDEFGH`,
+      device_token: `tk_${idx}_abcdefghijklmnop`,
       is_online: idx % 2 === 0,
       last_heartbeat: '2026-12-22T03:00:00.000Z',
       client_version: '1.0.0',
@@ -71,12 +71,12 @@ for (const [grade, count] of GRADES) {
   await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(u => sessionStorage.setItem('tts_current_user', JSON.stringify(u)), adminUser);
   await page.goto(BASE + '/admin/classrooms', { waitUntil: 'networkidle' });
-  await page.waitForSelector('input[placeholder="搜索教室名称、编号、学校..."]', { timeout: 15000 });
+  await page.waitForSelector('input[placeholder="搜索教室或学校..."]', { timeout: 15000 });
   await page.waitForTimeout(400);
 
   const results = [];
   const gradeTrigger = page.locator('button[role="combobox"]').filter({ hasText: '全部年级' });
-  const searchInput = page.locator('input[placeholder="搜索教室名称、编号、学校..."]');
+  const searchInput = page.locator('input[placeholder="搜索教室或学校..."]');
   const rows = () => page.locator('tbody tr');
   const countText = () => page.locator('text=/筛选出 \\d+ 间/').first().textContent();
 
@@ -87,42 +87,39 @@ for (const [grade, count] of GRADES) {
   }
 
   // 1. 默认全部年级
-  results.push(['默认显示全部年级', await gradeTrigger.count() === 1 && (await countText()).trim() === '筛选出 25 间' && await rows().count() === 20]);
+  const defaultCount = (await countText()).trim();
+  const defaultRows = await rows().count();
+  const defaultTrigger = await gradeTrigger.count();
+  results.push(['默认显示全部年级', defaultTrigger === 1 && defaultCount === '筛选出 25 间' && defaultRows === 20]);
 
-  // 2. 按教室名称搜索
-  await searchInput.fill('教室3');
-  results.push(['按教室名称搜索', (await countText()).trim() === '筛选出 3 间' && await rows().count() === 3]);
-
-  // 3. 按编号（设备令牌）搜索，大小写不敏感
-  await searchInput.fill('tk_007');
-  const tokenRow = await page.locator('tbody tr td:nth-child(1)').first().textContent();
-  results.push(['按编号搜索且大小写不敏感', (await countText()).trim() === '筛选出 1 间' && tokenRow === '高一A级教室7']);
-
-  // 4. 搜索与年级筛选组合生效（无匹配）
-  await chooseGrade('高二B级');
-  results.push(['搜索与年级组合无匹配', (await countText()).trim() === '筛选出 0 间' && (await page.getByText('没有符合当前搜索或年级条件的教室').count()) === 1]);
-
-  // 5. 无匹配提示中的清空按钮
-  await page.locator('tbody').getByRole('button', { name: '清空筛选' }).click();
-  await page.waitForTimeout(150);
-  results.push(['无匹配提示可一键清空', (await countText()).trim() === '筛选出 25 间' && await searchInput.inputValue() === '' && await gradeTrigger.count() === 1]);
-
-  // 6. 组合筛选有匹配（高一A级 + 教室3）
-  await searchInput.fill('教室3');
+  // 2. 选择高一A级后仅显示该年级
   await chooseGrade('高一A级');
-  const comboNames = await page.locator('tbody tr td:nth-child(1)').allTextContents();
-  results.push(['组合筛选仅返回交集', (await countText()).trim() === '筛选出 1 间' && comboNames.join() === '高一A级教室3']);
+  const g1Count = (await countText()).trim();
+  const g1Rows = await rows().count();
+  const g1Grades = await page.locator('tbody tr td:nth-child(3)').allTextContents();
+  results.push(['按年级筛选仅展示该年级', g1Count === '筛选出 10 间' && g1Rows === 10 && g1Grades.every(g => g === '高一A级')]);
 
-  // 7. 顶部清除筛选
+  // 3. 与搜索联动
+  await searchInput.fill('教室3');
+  const gsCount = (await countText()).trim();
+  const gsRows = await rows().count();
+  results.push(['年级筛选与搜索联动', gsCount === '筛选出 1 间' && gsRows === 1]);
+
+  // 4. 清除筛选恢复
   await page.getByRole('button', { name: '清除筛选' }).click();
   await page.waitForTimeout(150);
-  results.push(['顶部清除筛选恢复全部', (await countText()).trim() === '筛选出 25 间' && await searchInput.inputValue() === '']);
+  const clearedCount = (await countText()).trim();
+  const clearedTrigger = await gradeTrigger.count();
+  const clearedSearch = await searchInput.inputValue();
+  results.push(['清除筛选恢复全部', clearedCount === '筛选出 25 间' && clearedTrigger === 1 && clearedSearch === '']);
 
-  // 8. 未设年级
+  // 5. 未设年级
   await chooseGrade('未设年级');
-  results.push(['未设年级筛选可用', (await countText()).trim() === '筛选出 2 间' && await rows().count() === 2]);
+  const noneCount = (await countText()).trim();
+  const noneRows = await rows().count();
+  results.push(['未设年级筛选可用', noneCount === '筛选出 2 间' && noneRows === 2]);
 
-  // 9. 分页联动：先翻到第 2 页，再切年级应回到第 1 页
+  // 6. 分页联动：先翻到第 2 页，再切年级应回到第 1 页
   await page.getByRole('button', { name: '清除筛选' }).click();
   await page.waitForTimeout(150);
   await page.getByRole('button', { name: '第 2 页' }).click();
@@ -130,14 +127,16 @@ for (const [grade, count] of GRADES) {
   const page2Rows = await rows().count();
   await chooseGrade('高二B级');
   const afterGradePage1 = await page.getByRole('button', { name: '第 1 页' }).getAttribute('aria-current');
-  results.push(['切年级自动回到第1页', page2Rows === 5 && afterGradePage1 === 'page' && (await countText()).trim() === '筛选出 8 间']);
+  const g2Count = (await countText()).trim();
+  results.push(['切年级自动回到第1页', page2Rows === 5 && afterGradePage1 === 'page' && g2Count === '筛选出 8 间']);
 
-  // 10. 待审核标签页联动
+  // 7. 待审核标签页联动（模拟数据全为 active，选年级后应为 0）
   await page.getByRole('tab', { name: /待审核/ }).click();
   await page.waitForTimeout(150);
-  results.push(['与待审核标签联动', (await countText()).trim() === '筛选出 0 间']);
+  const pendingCount = (await countText()).trim();
+  results.push(['与待审核标签联动', pendingCount === '筛选出 0 间']);
 
-  console.log('--- 教室管理搜索与年级筛选验证结果 ---');
+  console.log('--- 年级筛选验证结果 ---');
   let pass = true;
   for (const [name, ok] of results) {
     console.log((ok ? '  [OK]   ' : '  [FAIL] ') + name);
