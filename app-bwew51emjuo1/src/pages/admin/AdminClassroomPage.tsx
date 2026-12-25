@@ -75,14 +75,20 @@ export default function AdminClassroomPage() {
     return Array.from(new Set([...fromStore, ...fromClassrooms])).sort((a, b) => a.localeCompare(b, 'zh'));
   }, [classrooms]);
 
+  // 关键字匹配教室名称、编号（设备令牌/内部编号）、学校、年级；大小写不敏感
+  const keyword = search.trim().toLowerCase();
+  const hasFilters = Boolean(keyword) || gradeFilter !== 'all';
+  const clearFilters = () => { setSearch(''); setGradeFilter('all'); };
+
   const filtered = useMemo(() => {
     return classrooms.filter(c => {
-      const matchSearch = !search || c.name.includes(search) || c.school.includes(search);
+      const matchSearch = !keyword || [c.name, c.school, c.grade, c.deviceToken, c.id]
+        .some(v => (v || '').toLowerCase().includes(keyword));
       const matchGrade = gradeFilter === 'all' || (gradeFilter === '__none__' ? !c.grade : c.grade === gradeFilter);
       const matchTab = tab === 'pending' ? c.status === 'pending' : c.status !== 'pending';
       return matchSearch && matchGrade && matchTab;
     });
-  }, [classrooms, search, gradeFilter, tab]);
+  }, [classrooms, keyword, gradeFilter, tab]);
 
   // 搜索/年级/标签/每页条数变化时回到第一页；删除后若当前页越界则自动回退
   useEffect(() => { setPage(1); }, [search, gradeFilter, tab, pageSize]);
@@ -194,7 +200,7 @@ export default function AdminClassroomPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative max-w-xs flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="搜索教室或学校..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+            <Input placeholder="搜索教室名称、编号、学校..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -209,8 +215,8 @@ export default function AdminClassroomPage() {
               <SelectItem value="__none__" className="text-xs">未设年级</SelectItem>
             </SelectContent>
           </Select>
-          {(gradeFilter !== 'all' || search) && (
-            <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => { setGradeFilter('all'); setSearch(''); }}>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={clearFilters}>
               清除筛选
             </Button>
           )}
@@ -295,7 +301,14 @@ export default function AdminClassroomPage() {
                   })}
                   {paged.length === 0 && (
                     <tr><td colSpan={colHeaders.length} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                      {filtered.length === 0 ? (tab === 'pending' ? '暂无待审核教室' : '暂无教室') : '当前页无数据'}
+                      {filtered.length === 0 ? (
+                        hasFilters ? (
+                          <div className="flex flex-col items-center gap-2">
+                            <span>没有符合当前搜索或年级条件的教室</span>
+                            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={clearFilters}>清空筛选</Button>
+                          </div>
+                        ) : (tab === 'pending' ? '暂无待审核教室' : '暂无教室')
+                      ) : '当前页无数据'}
                     </td></tr>
                   )}
                 </tbody>
