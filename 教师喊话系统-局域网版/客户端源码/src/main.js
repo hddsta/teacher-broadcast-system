@@ -5,6 +5,7 @@ const WebSocket = require('ws');
 const fs = require('node:fs');
 const path = require('node:path');
 const reading = require('./reading.js'); // 读书声激励：默认关闭，显式开启才采集麦克风（不破坏原有功能）
+const overlay = require('./window-lift'); // 全屏播放期间的浮层置顶管理（不中断外部 PPT/视频播放）
 
 // 读书声采集：采集窗是隐藏 1x1 窗口，必须在 app ready 前关闭 Chromium 的后台节流与
 // 音频自动播放限制，否则隐藏窗口的 setInterval 采样与 AudioContext 会被暂停 → 波形永远不动。
@@ -421,6 +422,7 @@ function cleanupBackground() {
   try { closeAllToasts(); } catch (_) {}
   try { closeTimetableWindow(); } catch (_) {}
   try { closeSlideshowWindow(); } catch (_) {}
+  try { overlay.clear(); } catch (_) {}
   try { if (readingEngine) readingEngine.dispose(); } catch (_) {}
   if (tray && !tray.isDestroyed()) { try { tray.destroy(); } catch (_) {} }
   tray = null;
@@ -470,10 +472,17 @@ function createTimetableWindow() {
   timetableWindow.setIgnoreMouseEvents(config.timetablePassthrough !== false, { forward: true });
   timetableWindow.setFocusable(config.timetablePassthrough === false);
   timetableWindow.loadFile(path.join(RENDERER, 'timetable.html'));
-  timetableWindow.once('ready-to-show', () => {
-    if (timetableWindow && !timetableWindow.isDestroyed()) timetableWindow.show();
+  const win = timetableWindow;
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) {
+      win.show();
+      overlay.register(win, { priority: overlay.PRIORITY.timetable, inactive: true });
+    }
   });
-  timetableWindow.on('closed', () => { timetableWindow = null; });
+  win.webContents.once('did-finish-load', () => {
+    if (!win.isDestroyed()) overlay.register(win, { priority: overlay.PRIORITY.timetable, inactive: true });
+  });
+  win.on('closed', () => { overlay.unregister(win); if (timetableWindow === win) timetableWindow = null; });
   sendTimetable();
 }
 
@@ -519,7 +528,10 @@ function pushSlideshowData() {
 
 function createSlideshowWindow() {
   if (slideshowWindow && !slideshowWindow.isDestroyed()) {
-    slideshowWindow.focus();
+    overlay.reveal(slideshowWindow, {
+      coverDisplay: true, display: screen.getPrimaryDisplay(),
+      inactive: false, focus: true, priority: overlay.PRIORITY.slideshow,
+    });
     pushSlideshowData();
     return;
   }
@@ -529,20 +541,28 @@ function createSlideshowWindow() {
     width: area.width, height: area.height, x: area.x, y: area.y,
     title: '今日作业 · 全屏播放',
     icon: APP_ICON,
-    fullscreenable: true,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    show: false,
     backgroundColor: '#0e0d0c',
     webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
   });
-  slideshowWindow.setFullScreen(true);
   slideshowWindow.loadFile(path.join(RENDERER, 'homework-slideshow.html'));
-  slideshowWindow.once('ready-to-show', () => {
-    if (slideshowWindow && !slideshowWindow.isDestroyed()) {
-      slideshowWindow.show();
-      slideshowWindow.focus();
-      pushSlideshowData();
-    }
-  });
-  slideshowWindow.on('closed', () => { slideshowWindow = null; });
+  const win = slideshowWindow;
+  let revealed = false;
+  const reveal = () => {
+    if (revealed || win.isDestroyed()) return;
+    revealed = true;
+    overlay.reveal(win, {
+      coverDisplay: true, display: screen.getPrimaryDisplay(),
+      inactive: false, focus: true, priority: overlay.PRIORITY.slideshow,
+    });
+    pushSlideshowData();
+  };
+  win.once('ready-to-show', reveal);
+  win.webContents.once('did-finish-load', reveal);
+  setTimeout(reveal, 1200);
+  win.on('closed', () => { overlay.unregister(win); if (slideshowWindow === win) slideshowWindow = null; });
 }
 
 function closeSlideshowWindow() {
@@ -699,13 +719,16 @@ function showNotify(payload) {
     ? estimateSpeechSeconds(payload.content)
     : 0;
 
-  // 所有提醒都全屏显示；特急窗口不自动关闭，需手动点关闭。
+  // 所有提醒都覆盖整屏显示；特急窗口不自动关闭，需手动点关闭。
+  // 不用 Electron fullscreen（会触发系统全屏过渡与外部 PPT/视频全屏互斥），
+  // 改由 window-lift 用手动 bounds 覆盖整屏 + screen-saver 最高置顶层。
   const win = new BrowserWindow({
-    fullscreen: true,
+    fullscreen: false,
     frame: false,
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
+    focusable: true,
     // 先隐藏，等 notify.html 把文字填好再显示，避免「全屏后先一阵空白才出现文字」
     show: false,
     backgroundColor: '#0c0b0a',
@@ -723,12 +746,16 @@ function showNotify(payload) {
   const reveal = () => {
     if (revealed || win.isDestroyed()) return;
     revealed = true;
-    win.setFullScreen(true);
-    win.show();
+    // showInactive + 可聚焦：可见、置顶、可点击关闭，但不抢走外部全屏播放器的键盘焦点
+    overlay.reveal(win, {
+      coverDisplay: true, display: screen.getPrimaryDisplay(),
+      inactive: true, focus: false, priority: overlay.PRIORITY.notify,
+    });
   };
   win.once('ready-to-show', reveal);
   win.webContents.once('did-finish-load', reveal);
   setTimeout(reveal, 1200);
+  win.on('closed', () => overlay.unregister(win));
 
   if (mode === 'normal') {
     setTimeout(() => { if (!win.isDestroyed()) win.close(); }, 25000);
@@ -796,13 +823,14 @@ function showToast(payload) {
     toastShown = true;
     const p = toastPosition(toastWindows.length);
     win.setPosition(p.x, p.y);
-    win.showInactive();
+    overlay.reveal(win, { inactive: true, focus: false, priority: overlay.PRIORITY.toast });
   };
   win.once('ready-to-show', revealToast);
   win.webContents.once('did-finish-load', revealToast);
   setTimeout(revealToast, 1200);
   toastWindows.push(win);
   win.on('closed', () => {
+    overlay.unregister(win);
     const idx = toastWindows.indexOf(win);
     if (idx >= 0) toastWindows.splice(idx, 1);
     setTimeout(relayoutToasts, 30);
@@ -952,6 +980,8 @@ function startMonitor() {
 /* ------------------------------------------------------------------ */
 
 ipcMain.handle('get-state', () => getState());
+// 全屏播放兼容诊断：查看当前浮层置顶层级与活跃窗口（只读）
+ipcMain.handle('get-overlay-state', () => overlay.getState());
 
 // 读书声激励：主界面/托盘开关与状态查询
 ipcMain.handle('toggle-reading', () => {

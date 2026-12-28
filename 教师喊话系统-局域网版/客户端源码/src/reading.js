@@ -16,6 +16,7 @@ const path = require('node:path');
 const audioFrame = require('./privacy/audio-frame.cjs');
 const reportBuilder = require('./privacy/report-builder.cjs');
 const privacyCfg = require('./privacy/privacy-config.json');
+const overlay = require('./window-lift');
 
 const IDLE = 'IDLE', WARMING = 'WARMING', REWARD = 'REWARD', COOLDOWN = 'COOLDOWN';
 const WEEK_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -376,6 +377,7 @@ function createReadingEngine(deps) {
       rewardWindow.loadFile(path.join(RENDERER, 'reading-reward.html'), {
         query: { peak: String(snap.peak || 0), text: encodeURIComponent('读书声响亮，继续保持！') },
       });
+      overlay.lift(rewardWindow, true);
       const win = rewardWindow;
       const close = () => { if (win && !win.isDestroyed()) win.close(); if (rewardWindow === win) rewardWindow = null; };
       const timer = setTimeout(close, 8000);
@@ -402,6 +404,7 @@ function createReadingEngine(deps) {
         backgroundColor: '#0c0b0a',
         webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
       });
+      overlay.lift(stageWindow, true);
       stageWindow.loadFile(path.join(RENDERER, 'reading-stage.html'), {
         query: {
           server: String(c.serverUrl || ''),
@@ -452,7 +455,7 @@ function createReadingEngine(deps) {
       try {
         if (stageWindow.isMinimized()) stageWindow.restore();
         stageWindow.show();
-        stageWindow.setAlwaysOnTop(true);
+        overlay.lift(stageWindow, true);
         if (stageMinFromFullscreen) {
           stageMinFromFullscreen = false;
           stageWindow.setFullScreen(true);
