@@ -7,6 +7,26 @@ echo.
 echo   Please CLOSE the server window first, then press any key to back up.
 echo.
 pause >nul
-"%~dp0runtime\node.exe" "%~dp0backup-tool.cjs" backup
+set "NODE_EXE=%~dp0runtime\node.exe"
+if not exist "%NODE_EXE%" (
+  where node >nul 2>&1
+  if errorlevel 1 (
+    echo [ERROR] No Node.js runtime found.
+    echo         Keep runtime\node.exe beside this file, or install Node.js 18+.
+    echo.
+    pause
+    exit /b 1
+  )
+  set "NODE_EXE=node"
+)
+"%NODE_EXE%" --version >nul 2>&1
+if errorlevel 1 (
+  echo [ERROR] Node runtime cannot start.
+  echo         Delete runtime\node.exe and run the deployment scripts again.
+  echo.
+  pause
+  exit /b 1
+)
+"%NODE_EXE%" "%~dp0backup-tool.cjs" backup
 echo.
 pause
