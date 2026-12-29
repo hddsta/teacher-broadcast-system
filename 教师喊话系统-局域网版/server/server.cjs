@@ -770,6 +770,15 @@ function valueOf(row, column) {
   return row[column];
 }
 
+// REST 查询参数均为字符串，数字列（如 user_terms.id = 1）做 eq/neq 时需兼容数字与数字字符串
+function equalLoose(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null) return false;
+  if (typeof a === 'number' && typeof b === 'string' && b.trim() !== '' && Number.isFinite(Number(b))) return a === Number(b);
+  if (typeof b === 'number' && typeof a === 'string' && a.trim() !== '' && Number.isFinite(Number(a))) return Number(a) === b;
+  return false;
+}
+
 function compareCondition(row, cond) {
   const actual = valueOf(row, cond.column);
   let result = false;
@@ -795,8 +804,8 @@ function compareCondition(row, cond) {
   else if (op === 'gte') result = actual >= value;
   else if (op === 'lt') result = actual < value;
   else if (op === 'lte') result = actual <= value;
-  else if (op === 'neq') result = actual !== value;
-  else result = actual === value || (Array.isArray(actual) && actual.includes(value));
+  else if (op === 'neq') result = !equalLoose(actual, value);
+  else result = equalLoose(actual, value) || (Array.isArray(actual) && actual.some(v => equalLoose(v, value)));
   return cond.negated ? !result : result;
 }
 
