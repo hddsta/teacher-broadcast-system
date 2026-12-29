@@ -17,6 +17,11 @@
 node_modules/
 **/node_modules/
 
+# ---------- 不入库的本地开发目录 ----------
+# _runcheck 为开发期自检脚本/截图/构建基线；app-bwew51emjuo1 为原始前端项目旧快照
+/_runcheck/
+/app-bwew51emjuo1/
+
 # ---------- 构建产物 / 打包产物（可由源码重建）----------
 app-bwew51emjuo1/dist/
 _runcheck/build-out/

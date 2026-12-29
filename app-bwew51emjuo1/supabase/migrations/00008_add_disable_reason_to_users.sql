@@ -1,1 +1,0 @@
-ALTER TABLE users ADD COLUMN disable_reason TEXT NOT NULL DEFAULT '';
